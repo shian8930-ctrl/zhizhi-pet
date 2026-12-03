@@ -318,6 +318,7 @@ async function main() {
         const rect = canvas?.getBoundingClientRect();
         const check = window.__PET_DISPLAY_CHECK__;
         const model = window.__PET_3D_CHECK__;
+        const extractCity = window.__ZHIZHI_CITY_EXTRACTOR__;
         return {
           ready: document.body.dataset.appReady,
           state: app?.dataset.renderState,
@@ -337,6 +338,12 @@ async function main() {
             .getEntriesByType("resource")
             .some((entry) => entry.name.endsWith("/assets/pet-model.glb")),
           fallbackVisible: getComputedStyle(artwork).visibility !== "hidden",
+          cityExtraction: {
+            plain: extractCity?.("青岛"),
+            weatherSentence: extractCity?.("今天青岛天气怎么样"),
+            cityAfterWeather: extractCity?.("天气青岛怎么样"),
+            noCity: extractCity?.("今天天气怎么样"),
+          },
         };
       })()`,
     );
@@ -440,6 +447,18 @@ async function main() {
     addFailure(failures, desktop.triangles > 0, "3D 模型三角形数量无效。");
     addFailure(failures, desktop.localModelLoaded, "浏览器没有加载本地 GLB 模型。");
     addFailure(failures, desktop.fallbackVisible === false, "3D 就绪后静态兜底仍然可见。");
+    addFailure(failures, desktop.cityExtraction.plain === "青岛", "单独输入城市无法识别。");
+    addFailure(
+      failures,
+      desktop.cityExtraction.weatherSentence === "青岛",
+      "天气句子中的城市无法提取。",
+    );
+    addFailure(
+      failures,
+      desktop.cityExtraction.cityAfterWeather === "青岛",
+      "天气关键词后面的城市无法提取。",
+    );
+    addFailure(failures, desktop.cityExtraction.noCity === null, "普通天气问题被误识别为城市。");
     addFailure(failures, desktop.width >= 160, "桌宠宽度不足。");
     addFailure(failures, desktop.height >= 220, "桌宠高度不足。");
     addFailure(

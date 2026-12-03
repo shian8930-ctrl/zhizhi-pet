@@ -1943,13 +1943,53 @@
           return content;
         }
 
-        function rememberCity(text) {
-          const match = text.match(
-            /(?:我在|我住|我家在|我来自|我是)\s*([\u4e00-\u9fa5A-Za-z]{2,10}?)(?:市|区|县|省|城|呀|呢|哦|啦|。|，|,|$)/,
+        function extractCityFromText(text) {
+          const ignored = new Set([
+            "这里",
+            "哪里",
+            "哪儿",
+            "什么",
+            "哪个",
+            "家里",
+            "今天",
+            "明天",
+            "后天",
+            "现在",
+            "天气",
+            "怎么样",
+            "如何",
+          ]);
+          const explicit = String(text).match(
+            /(?:我在|我住|我家在|我来自|我是)\s*([\u4e00-\u9fa5A-Za-z·]{2,10}?)(?:市|区|县|省|城|呀|呢|哦|啦|。|，|,|$)/,
           );
-          const ignored = ["这里", "哪里", "哪儿", "什么", "哪个", "家里"];
-          if (!match || ignored.includes(match[1])) return null;
-          settings.city = match[1].replace(/市$/, "");
+          if (explicit?.[1] && !ignored.has(explicit[1])) {
+            return explicit[1].replace(/(?:市|区|县)$/, "");
+          }
+
+          const cleaned = String(text)
+            .replace(
+              /(?:请问|帮我|查一下|查询|看看|告诉我|今天|明天|后天|现在|目前|当地|城市|天气|气温|温度|下雨|下雪|怎么样|如何|出门|适合|需不需要|我|你|在|是|住|来自|的|吗|呀|呢|啊|哦|啦|吧)/g,
+              "",
+            )
+            .replace(/[^\u4e00-\u9fa5A-Za-z·]/g, "")
+            .replace(/(?:市|区|县)$/, "");
+
+          if (
+            cleaned.length < 2 ||
+            cleaned.length > 10 ||
+            ignored.has(cleaned)
+          ) {
+            return null;
+          }
+          return cleaned;
+        }
+
+        window.__ZHIZHI_CITY_EXTRACTOR__ = extractCityFromText;
+
+        function rememberCity(text) {
+          const city = extractCityFromText(text);
+          if (!city) return null;
+          settings.city = city;
           saveSettings();
           return settings.city;
         }
@@ -2048,7 +2088,7 @@
           if (!text || chatBusy) return;
           addMessage("user", text);
           input.value = "";
-          rememberCity(text);
+          const cityFromMessage = rememberCity(text);
 
           if (/天气|气温|下雨|下雪/.test(text)) {
             setChatBusy(true);
@@ -2058,6 +2098,18 @@
             } finally {
               setChatBusy(false);
             }
+            return;
+          }
+          if (
+            cityFromMessage &&
+            (/^[\u4e00-\u9fa5A-Za-z·]{2,10}$/.test(text) ||
+              /我在|我住|我来自/.test(text))
+          ) {
+            addMessage(
+              "assistant",
+              `好哒～枝枝记住你在${cityFromMessage}啦。下次直接问“今天天气怎么样”就可以～`,
+            );
+            showBubble(`记住${cityFromMessage}啦`);
             return;
           }
           if (handleTaskMessage(text)) {
