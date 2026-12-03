@@ -1,0 +1,2743 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="UTF-8" />
+    <meta
+      name="viewport"
+      content="width=device-width, initial-scale=1, viewport-fit=cover"
+    />
+    <meta name="theme-color" content="#f8f0df" />
+    <meta
+      name="description"
+      content="枝枝桌宠：一个不依赖外部资源、可以稳定显示的桌面萌宠。"
+    />
+    <title>枝枝 · 桌面萌宠助手</title>
+    <link rel="manifest" href="/manifest.webmanifest" />
+    <link rel="apple-touch-icon" href="/assets/icon-192.png" />
+    <link
+      rel="icon"
+      href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Ctext y='.9em' font-size='90'%3E%F0%9F%90%B0%3C/text%3E%3C/svg%3E"
+    />
+    <style>
+      :root {
+        color-scheme: light;
+        --ink: #3f463b;
+        --muted: #7c8176;
+        --mint: #8bb878;
+        --mint-deep: #648f56;
+        --mint-pale: #eaf1df;
+        --cream: #fffaf0;
+        --card: rgba(255, 253, 247, 0.9);
+        --line: rgba(95, 105, 87, 0.16);
+        --danger: #ad5f58;
+        --shadow: 0 18px 55px rgba(99, 89, 64, 0.13);
+        --safe-bottom: max(18px, env(safe-area-inset-bottom));
+      }
+
+      * {
+        box-sizing: border-box;
+      }
+
+      html,
+      body {
+        width: 100%;
+        min-height: 100%;
+        margin: 0;
+      }
+
+      body {
+        min-height: 100vh;
+        min-height: 100dvh;
+        overflow: hidden;
+        color: var(--ink);
+        background:
+          radial-gradient(circle at 14% 18%, rgba(221, 235, 209, 0.72), transparent 28rem),
+          radial-gradient(circle at 88% 78%, rgba(243, 221, 190, 0.5), transparent 30rem),
+          linear-gradient(155deg, #fdf8ef 0%, #fcf3e4 52%, #f4e8d4 100%);
+        font-family:
+          "PingFang SC", "Microsoft YaHei", "Noto Sans SC", system-ui, sans-serif;
+        -webkit-font-smoothing: antialiased;
+      }
+
+      button,
+      input,
+      textarea {
+        font: inherit;
+      }
+
+      button {
+        color: inherit;
+      }
+
+      button:focus-visible,
+      input:focus-visible,
+      textarea:focus-visible {
+        outline: 3px solid rgba(100, 143, 86, 0.3);
+        outline-offset: 2px;
+      }
+
+      .app {
+        position: relative;
+        display: grid;
+        grid-template-rows: auto minmax(0, 1fr) auto auto;
+        width: 100%;
+        height: 100vh;
+        height: 100dvh;
+        overflow: hidden;
+        isolation: isolate;
+      }
+
+      .glow {
+        position: fixed;
+        z-index: -1;
+        width: 24rem;
+        height: 24rem;
+        border-radius: 50%;
+        filter: blur(55px);
+        pointer-events: none;
+      }
+
+      .glow-one {
+        top: -12rem;
+        left: -10rem;
+        background: rgba(177, 204, 156, 0.22);
+      }
+
+      .glow-two {
+        right: -12rem;
+        bottom: -12rem;
+        background: rgba(231, 197, 155, 0.3);
+      }
+
+      .brand {
+        z-index: 2;
+        padding: max(18px, env(safe-area-inset-top)) 20px 0;
+        text-align: center;
+        pointer-events: none;
+      }
+
+      .brand h1 {
+        margin: 0;
+        font-size: clamp(25px, 4vw, 32px);
+        font-weight: 800;
+        letter-spacing: 0.05em;
+      }
+
+      .brand h1 span {
+        display: inline-block;
+        margin-left: 4px;
+        color: var(--mint-deep);
+        filter: drop-shadow(0 3px 3px rgba(91, 129, 73, 0.15));
+        animation: heart-beat 2.8s ease-in-out infinite;
+      }
+
+      .brand p {
+        margin: 4px 0 0;
+        color: var(--muted);
+        font-size: 13px;
+      }
+
+      .stage-wrap {
+        position: relative;
+        z-index: 1;
+        display: grid;
+        min-height: 0;
+        place-items: center;
+        padding: 4px 18px;
+      }
+
+      .pet-stage {
+        position: relative;
+        display: grid;
+        width: min(430px, 100%);
+        height: 100%;
+        max-height: 610px;
+        place-items: end center;
+        touch-action: manipulation;
+      }
+
+      .pet-stage svg {
+        display: block;
+        width: min(100%, 420px);
+        height: 100%;
+        min-height: 300px;
+        overflow: visible;
+        filter: drop-shadow(0 18px 18px rgba(85, 74, 54, 0.12));
+        user-select: none;
+        -webkit-user-select: none;
+        transition:
+          opacity 260ms ease,
+          visibility 260ms ease;
+      }
+
+      .pet-3d-host {
+        position: absolute;
+        z-index: 2;
+        inset: 0;
+        display: grid;
+        place-items: center;
+        opacity: 0;
+        pointer-events: none;
+        transition: opacity 320ms ease;
+      }
+
+      .pet-3d-host canvas {
+        display: block;
+        width: 100%;
+        height: 100%;
+        cursor: default;
+        outline: none;
+        touch-action: none;
+      }
+
+      .pet-stage.is-3d-ready .pet-3d-host {
+        opacity: 1;
+        pointer-events: auto;
+      }
+
+      .pet-stage.is-3d-ready #petArtwork {
+        opacity: 0;
+        visibility: hidden;
+      }
+
+      .model-loader {
+        position: absolute;
+        z-index: 4;
+        bottom: 1%;
+        left: 50%;
+        display: flex;
+        align-items: center;
+        gap: 7px;
+        padding: 6px 11px;
+        border: 1px solid rgba(103, 111, 94, 0.12);
+        border-radius: 999px;
+        background: rgba(255, 253, 247, 0.88);
+        box-shadow: 0 7px 20px rgba(91, 82, 61, 0.09);
+        color: #737b6d;
+        font-size: 11px;
+        pointer-events: none;
+        transform: translateX(-50%);
+        transition: opacity 180ms ease;
+      }
+
+      .model-loader::before {
+        width: 12px;
+        height: 12px;
+        border: 2px solid rgba(100, 143, 86, 0.18);
+        border-top-color: var(--mint-deep);
+        border-radius: 50%;
+        content: "";
+        animation: loader-spin 850ms linear infinite;
+      }
+
+      .pet-stage.is-3d-ready .model-loader,
+      .pet-stage.model-failed .model-loader {
+        opacity: 0;
+      }
+
+      .model-failure {
+        position: absolute;
+        z-index: 4;
+        right: 4%;
+        bottom: 2%;
+        max-width: 220px;
+        padding: 8px 11px;
+        border: 1px solid rgba(173, 95, 88, 0.14);
+        border-radius: 11px;
+        opacity: 0;
+        background: rgba(255, 250, 244, 0.92);
+        color: #7c5d58;
+        font-size: 10px;
+        line-height: 1.45;
+        pointer-events: none;
+        transition: opacity 180ms ease;
+      }
+
+      .pet-stage.model-failed .model-failure {
+        opacity: 1;
+      }
+
+      .zone {
+        cursor: pointer;
+        transition: filter 160ms ease;
+      }
+
+      .zone:hover {
+        filter: brightness(1.025);
+      }
+
+      .zone:focus {
+        outline: none;
+        filter: drop-shadow(0 0 4px rgba(100, 143, 86, 0.8));
+      }
+
+      .pet-float {
+        transform-box: fill-box;
+        transform-origin: center bottom;
+        animation: pet-breathe 4.2s ease-in-out infinite;
+      }
+
+      .ear-left,
+      .ear-right {
+        transform-box: fill-box;
+        transform-origin: center bottom;
+        animation: ear-soft 4.2s ease-in-out infinite;
+      }
+
+      .ear-right {
+        animation-delay: -0.32s;
+      }
+
+      .eye {
+        transform-box: fill-box;
+        transform-origin: center;
+        animation: blink 5.4s infinite;
+      }
+
+      .hair-tail {
+        transform-box: fill-box;
+        transform-origin: center top;
+        animation: hair-sway 4.2s ease-in-out infinite;
+      }
+
+      .pet-stage[data-reaction="head"] .pet-float {
+        animation: pet-happy 720ms ease-in-out;
+      }
+
+      .pet-stage[data-reaction="body"] .pet-float {
+        animation: pet-wiggle 620ms ease-in-out;
+      }
+
+      .pet-stage[data-reaction="hand"] .arm-right {
+        transform-box: fill-box;
+        transform-origin: 70% 20%;
+        animation: wave 700ms ease-in-out;
+      }
+
+      .pet-stage[data-reaction="foot"] .pet-float {
+        animation: pet-hop 560ms cubic-bezier(0.35, 0.02, 0.3, 1);
+      }
+
+      .bubble {
+        position: absolute;
+        z-index: 5;
+        top: 7%;
+        left: 50%;
+        max-width: min(320px, 88%);
+        padding: 11px 16px;
+        border: 1px solid rgba(103, 111, 94, 0.12);
+        border-radius: 18px;
+        opacity: 0;
+        background: rgba(255, 253, 247, 0.96);
+        box-shadow: 0 9px 25px rgba(91, 82, 61, 0.12);
+        color: #525a4d;
+        font-size: 14px;
+        line-height: 1.5;
+        pointer-events: none;
+        transform: translate(-50%, 12px) scale(0.92);
+        transition:
+          opacity 180ms ease,
+          transform 220ms cubic-bezier(0.2, 0.8, 0.2, 1);
+      }
+
+      .bubble::after {
+        position: absolute;
+        top: 100%;
+        left: 50%;
+        width: 11px;
+        height: 11px;
+        border-right: 1px solid rgba(103, 111, 94, 0.12);
+        border-bottom: 1px solid rgba(103, 111, 94, 0.12);
+        background: #fffdf7;
+        content: "";
+        transform: translate(-50%, -6px) rotate(45deg);
+      }
+
+      .bubble.is-visible {
+        opacity: 1;
+        transform: translate(-50%, 0) scale(1);
+      }
+
+      .controls {
+        z-index: 3;
+        display: flex;
+        justify-content: center;
+        gap: 14px;
+        padding: 0 18px 16px;
+      }
+
+      .icon-button {
+        position: relative;
+        display: grid;
+        width: 50px;
+        height: 50px;
+        place-items: center;
+        border: 1px solid rgba(104, 112, 96, 0.08);
+        border-radius: 50%;
+        background: rgba(255, 250, 240, 0.84);
+        box-shadow: 0 8px 25px rgba(100, 88, 60, 0.12);
+        cursor: pointer;
+        transition:
+          transform 160ms ease,
+          background 160ms ease,
+          box-shadow 160ms ease;
+      }
+
+      .icon-button:hover {
+        background: #fffdf8;
+        box-shadow: 0 11px 28px rgba(100, 88, 60, 0.16);
+        transform: translateY(-2px);
+      }
+
+      .icon-button:active {
+        transform: translateY(0) scale(0.96);
+      }
+
+      .icon-button.is-active {
+        background: var(--mint);
+        color: white;
+      }
+
+      .icon-button svg {
+        width: 21px;
+        height: 21px;
+        fill: none;
+        stroke: currentColor;
+        stroke-linecap: round;
+        stroke-linejoin: round;
+        stroke-width: 1.8;
+      }
+
+      .badge {
+        position: absolute;
+        top: -3px;
+        right: -4px;
+        display: none;
+        min-width: 18px;
+        height: 18px;
+        align-items: center;
+        justify-content: center;
+        padding: 0 4px;
+        border: 2px solid #faf3e7;
+        border-radius: 999px;
+        background: var(--danger);
+        color: white;
+        font-size: 9px;
+        font-weight: 800;
+      }
+
+      .badge.is-visible {
+        display: flex;
+      }
+
+      .footer {
+        z-index: 2;
+        padding: 0 20px calc(10px + var(--safe-bottom));
+        color: rgba(86, 91, 81, 0.55);
+        font-size: 11px;
+        text-align: center;
+      }
+
+      .footer span {
+        color: var(--mint-deep);
+      }
+
+      .backdrop {
+        position: fixed;
+        z-index: 20;
+        inset: 0;
+        visibility: hidden;
+        opacity: 0;
+        background: rgba(66, 66, 54, 0.19);
+        backdrop-filter: blur(3px);
+        transition:
+          opacity 200ms ease,
+          visibility 200ms ease;
+      }
+
+      .backdrop.is-visible {
+        visibility: visible;
+        opacity: 1;
+      }
+
+      .panel {
+        position: fixed;
+        z-index: 21;
+        top: 0;
+        right: 0;
+        display: grid;
+        grid-template-rows: auto minmax(0, 1fr) auto;
+        width: min(440px, 100%);
+        height: 100%;
+        border-left: 1px solid var(--line);
+        opacity: 0;
+        background: rgba(255, 252, 246, 0.96);
+        box-shadow: -16px 0 50px rgba(78, 70, 51, 0.13);
+        pointer-events: none;
+        transform: translateX(102%);
+        transition:
+          opacity 200ms ease,
+          transform 260ms cubic-bezier(0.2, 0.8, 0.2, 1);
+        backdrop-filter: blur(18px);
+      }
+
+      .panel.is-open {
+        opacity: 1;
+        pointer-events: auto;
+        transform: translateX(0);
+      }
+
+      .panel-header {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 16px;
+        padding: max(19px, env(safe-area-inset-top)) 20px 16px;
+        border-bottom: 1px solid var(--line);
+      }
+
+      .panel-title {
+        min-width: 0;
+      }
+
+      .panel-title strong {
+        display: block;
+        font-size: 17px;
+      }
+
+      .panel-title small {
+        display: block;
+        margin-top: 3px;
+        overflow: hidden;
+        color: var(--muted);
+        font-size: 11px;
+        text-overflow: ellipsis;
+        white-space: nowrap;
+      }
+
+      .close-button {
+        display: grid;
+        width: 36px;
+        height: 36px;
+        flex: 0 0 auto;
+        place-items: center;
+        border: 0;
+        border-radius: 50%;
+        background: rgba(112, 119, 103, 0.08);
+        cursor: pointer;
+      }
+
+      .close-button svg {
+        width: 18px;
+        height: 18px;
+        fill: none;
+        stroke: currentColor;
+        stroke-linecap: round;
+        stroke-width: 2;
+      }
+
+      .panel-body {
+        min-height: 0;
+        overflow-y: auto;
+        overscroll-behavior: contain;
+        padding: 16px;
+      }
+
+      .message-list {
+        display: flex;
+        flex-direction: column;
+        gap: 11px;
+      }
+
+      .message {
+        width: fit-content;
+        max-width: 85%;
+        padding: 10px 13px;
+        border-radius: 16px;
+        background: #f0eee7;
+        color: #4f554a;
+        font-size: 13px;
+        line-height: 1.58;
+        white-space: pre-wrap;
+        overflow-wrap: anywhere;
+      }
+
+      .message.user {
+        align-self: flex-end;
+        border-bottom-right-radius: 5px;
+        background: var(--mint);
+        color: #fff;
+      }
+
+      .message.assistant {
+        align-self: flex-start;
+        border-bottom-left-radius: 5px;
+      }
+
+      .message.is-pending {
+        min-width: 42px;
+      }
+
+      .message.is-pending::after {
+        display: inline-block;
+        width: 18px;
+        overflow: hidden;
+        vertical-align: bottom;
+        content: "...";
+        animation: thinking-dots 1.1s steps(3, end) infinite;
+      }
+
+      .quick-row {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 7px;
+        padding: 10px 16px 0;
+        border-top: 1px solid var(--line);
+      }
+
+      .quick {
+        padding: 6px 10px;
+        border: 1px solid rgba(100, 143, 86, 0.17);
+        border-radius: 999px;
+        background: var(--mint-pale);
+        color: var(--mint-deep);
+        font-size: 11px;
+        cursor: pointer;
+      }
+
+      .composer {
+        display: grid;
+        grid-template-columns: minmax(0, 1fr) auto;
+        gap: 9px;
+        padding: 11px 14px calc(13px + var(--safe-bottom));
+        border-top: 1px solid var(--line);
+        background: rgba(255, 253, 247, 0.8);
+      }
+
+      #chatForm {
+        grid-template-columns: auto minmax(0, 1fr) auto;
+      }
+
+      #translateForm {
+        grid-template-columns: minmax(0, 1fr) auto;
+      }
+
+      .composer input,
+      .task-input,
+      .language-select {
+        min-width: 0;
+        height: 43px;
+        padding: 0 13px;
+        border: 1px solid var(--line);
+        border-radius: 13px;
+        background: rgba(255, 255, 255, 0.8);
+        color: var(--ink);
+      }
+
+      .language-select {
+        width: 100%;
+        margin-bottom: 12px;
+        background: rgba(255, 255, 255, 0.8);
+      }
+
+      .primary-button {
+        min-width: 43px;
+        height: 43px;
+        padding: 0 14px;
+        border: 0;
+        border-radius: 13px;
+        background: var(--mint);
+        color: #fff;
+        font-weight: 700;
+        cursor: pointer;
+      }
+
+      .primary-button:disabled {
+        cursor: wait;
+        opacity: 0.55;
+      }
+
+      .voice-button {
+        display: grid;
+        width: 43px;
+        height: 43px;
+        place-items: center;
+        border: 1px solid var(--line);
+        border-radius: 13px;
+        background: rgba(234, 241, 223, 0.72);
+        color: var(--mint-deep);
+        cursor: pointer;
+      }
+
+      .voice-button svg {
+        width: 19px;
+        height: 19px;
+        fill: none;
+        stroke: currentColor;
+        stroke-linecap: round;
+        stroke-linejoin: round;
+        stroke-width: 1.9;
+      }
+
+      .voice-button.is-listening {
+        background: var(--mint);
+        color: white;
+        animation: listening-pulse 1.25s ease-in-out infinite;
+      }
+
+      .voice-button:disabled {
+        cursor: not-allowed;
+        opacity: 0.38;
+      }
+
+      .translation-note,
+      .settings-block {
+        margin-bottom: 13px;
+        padding: 13px 14px;
+        border: 1px solid rgba(100, 143, 86, 0.14);
+        border-radius: 14px;
+        background: rgba(234, 241, 223, 0.62);
+        color: #65715d;
+        font-size: 12px;
+        line-height: 1.55;
+      }
+
+      .settings-block {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 15px;
+      }
+
+      .settings-copy strong {
+        display: block;
+        margin-bottom: 3px;
+        color: var(--ink);
+        font-size: 13px;
+      }
+
+      .settings-copy span {
+        color: var(--muted);
+        font-size: 11px;
+      }
+
+      .switch {
+        position: relative;
+        width: 43px;
+        height: 25px;
+        flex: 0 0 auto;
+      }
+
+      .switch input {
+        position: absolute;
+        opacity: 0;
+        pointer-events: none;
+      }
+
+      .switch span {
+        position: absolute;
+        inset: 0;
+        border-radius: 999px;
+        background: #d8d8cf;
+        cursor: pointer;
+        transition: background 160ms ease;
+      }
+
+      .switch span::after {
+        position: absolute;
+        top: 3px;
+        left: 3px;
+        width: 19px;
+        height: 19px;
+        border-radius: 50%;
+        background: white;
+        box-shadow: 0 2px 5px rgba(47, 52, 44, 0.2);
+        content: "";
+        transition: transform 160ms ease;
+      }
+
+      .switch input:checked + span {
+        background: var(--mint);
+      }
+
+      .switch input:checked + span::after {
+        transform: translateX(18px);
+      }
+
+      .danger-button {
+        width: 100%;
+        padding: 11px 14px;
+        border: 1px solid rgba(173, 95, 88, 0.2);
+        border-radius: 13px;
+        background: rgba(173, 95, 88, 0.06);
+        color: var(--danger);
+        cursor: pointer;
+      }
+
+      .task-add {
+        display: grid;
+        grid-template-columns: minmax(0, 1fr) auto;
+        gap: 8px;
+        margin-bottom: 16px;
+      }
+
+      .task-list {
+        display: flex;
+        flex-direction: column;
+        gap: 9px;
+      }
+
+      .task {
+        display: grid;
+        grid-template-columns: auto minmax(0, 1fr) auto;
+        align-items: start;
+        gap: 10px;
+        padding: 12px;
+        border: 1px solid var(--line);
+        border-radius: 14px;
+        background: rgba(255, 255, 255, 0.55);
+      }
+
+      .task-check {
+        display: grid;
+        width: 21px;
+        height: 21px;
+        margin-top: 1px;
+        place-items: center;
+        border: 1.5px solid #aeb5a7;
+        border-radius: 50%;
+        background: transparent;
+        color: white;
+        font-size: 12px;
+        cursor: pointer;
+      }
+
+      .task.done .task-check {
+        border-color: var(--mint);
+        background: var(--mint);
+      }
+
+      .task-content {
+        font-size: 13px;
+        line-height: 1.45;
+        overflow-wrap: anywhere;
+      }
+
+      .task.done .task-content {
+        color: #999e94;
+        text-decoration: line-through;
+      }
+
+      .task-delete {
+        border: 0;
+        background: transparent;
+        color: #a5a99f;
+        font-size: 17px;
+        cursor: pointer;
+      }
+
+      .empty {
+        padding: 52px 22px;
+        color: var(--muted);
+        font-size: 13px;
+        line-height: 1.7;
+        text-align: center;
+      }
+
+      .recovery {
+        position: fixed;
+        z-index: 50;
+        right: 18px;
+        bottom: 18px;
+        display: none;
+        max-width: min(340px, calc(100vw - 36px));
+        padding: 12px 14px;
+        border: 1px solid rgba(173, 95, 88, 0.18);
+        border-radius: 14px;
+        background: #fff9f5;
+        box-shadow: var(--shadow);
+        color: #775550;
+        font-size: 12px;
+        line-height: 1.5;
+      }
+
+      .recovery.is-visible {
+        display: block;
+      }
+
+      .sr-only {
+        position: absolute;
+        width: 1px;
+        height: 1px;
+        padding: 0;
+        margin: -1px;
+        overflow: hidden;
+        clip: rect(0, 0, 0, 0);
+        white-space: nowrap;
+        border: 0;
+      }
+
+      @keyframes pet-breathe {
+        0%,
+        100% {
+          transform: translateY(0) scale(1);
+        }
+        50% {
+          transform: translateY(-3px) scale(1.006);
+        }
+      }
+
+      @keyframes ear-soft {
+        0%,
+        100% {
+          transform: rotate(0deg);
+        }
+        45% {
+          transform: rotate(-1.8deg);
+        }
+        70% {
+          transform: rotate(1.4deg);
+        }
+      }
+
+      @keyframes blink {
+        0%,
+        44%,
+        48%,
+        100% {
+          transform: scaleY(1);
+        }
+        46% {
+          transform: scaleY(0.08);
+        }
+      }
+
+      @keyframes hair-sway {
+        0%,
+        100% {
+          transform: rotate(0deg);
+        }
+        50% {
+          transform: rotate(1.8deg);
+        }
+      }
+
+      @keyframes heart-beat {
+        0%,
+        100% {
+          transform: scale(1);
+        }
+        45% {
+          transform: scale(1.13);
+        }
+      }
+
+      @keyframes loader-spin {
+        to {
+          transform: rotate(360deg);
+        }
+      }
+
+      @keyframes listening-pulse {
+        0%,
+        100% {
+          box-shadow: 0 0 0 0 rgba(100, 143, 86, 0.25);
+        }
+        50% {
+          box-shadow: 0 0 0 7px rgba(100, 143, 86, 0);
+        }
+      }
+
+      @keyframes thinking-dots {
+        0% {
+          width: 4px;
+        }
+        50% {
+          width: 12px;
+        }
+        100% {
+          width: 18px;
+        }
+      }
+
+      @keyframes pet-happy {
+        0%,
+        100% {
+          transform: translateY(0) scale(1);
+        }
+        45% {
+          transform: translateY(-13px) scale(1.025);
+        }
+      }
+
+      @keyframes pet-wiggle {
+        0%,
+        100% {
+          transform: translateX(0) rotate(0);
+        }
+        25% {
+          transform: translateX(-7px) rotate(-1.5deg);
+        }
+        65% {
+          transform: translateX(7px) rotate(1.5deg);
+        }
+      }
+
+      @keyframes wave {
+        0%,
+        100% {
+          transform: rotate(0);
+        }
+        25% {
+          transform: rotate(-18deg);
+        }
+        50% {
+          transform: rotate(-5deg);
+        }
+        75% {
+          transform: rotate(-19deg);
+        }
+      }
+
+      @keyframes pet-hop {
+        0%,
+        100% {
+          transform: translateY(0) scale(1);
+        }
+        32% {
+          transform: translateY(-18px) scale(1.015);
+        }
+        68% {
+          transform: translateY(0) scale(0.985, 1.015);
+        }
+      }
+
+      @media (max-height: 720px) {
+        .brand {
+          padding-top: 10px;
+        }
+
+        .brand h1 {
+          font-size: 24px;
+        }
+
+        .stage-wrap {
+          padding-top: 0;
+          padding-bottom: 0;
+        }
+
+        .pet-stage {
+          max-height: 470px;
+        }
+
+        .controls {
+          padding-bottom: 10px;
+        }
+
+        .footer {
+          padding-bottom: calc(5px + var(--safe-bottom));
+        }
+      }
+
+      @media (max-width: 520px) {
+        .controls {
+          gap: 11px;
+        }
+
+        .icon-button {
+          width: 46px;
+          height: 46px;
+        }
+
+        .bubble {
+          top: 4%;
+          font-size: 13px;
+        }
+      }
+
+      @media (prefers-reduced-motion: reduce) {
+        *,
+        *::before,
+        *::after {
+          scroll-behavior: auto !important;
+          animation-duration: 0.01ms !important;
+          animation-iteration-count: 1 !important;
+          transition-duration: 0.01ms !important;
+        }
+      }
+
+      html.reduce-motion .pet-float,
+      html.reduce-motion .ear-left,
+      html.reduce-motion .ear-right,
+      html.reduce-motion .eye,
+      html.reduce-motion .hair-tail {
+        animation: none !important;
+      }
+    </style>
+  </head>
+  <body data-app-ready="false">
+    <main class="app" id="app">
+      <div class="glow glow-one" aria-hidden="true"></div>
+      <div class="glow glow-two" aria-hidden="true"></div>
+
+      <header class="brand">
+        <h1>枝枝 <span aria-hidden="true">💚</span></h1>
+        <p id="brandSubtitle">你的贴心小伙伴</p>
+      </header>
+
+      <section class="stage-wrap" aria-label="枝枝桌宠">
+        <div class="pet-stage" id="petStage" data-reaction="idle">
+          <div class="bubble" id="petBubble" role="status" aria-live="polite"></div>
+
+          <div class="pet-3d-host" id="pet3dHost">
+            <canvas
+              id="petCanvas"
+              aria-label="枝枝的 3D 角色。点击头部、手、身体或脚和她互动。"
+              role="img"
+            ></canvas>
+          </div>
+          <div class="model-loader" id="modelLoader">正在加载 3D 枝枝…</div>
+          <div class="model-failure" id="modelFailure">
+            当前设备无法启动 3D，已保留静态角色；功能仍可正常使用。
+          </div>
+
+          <!--
+            内嵌 SVG 是 3D 加载期间和低性能设备上的静态兜底。
+            正常设备会加载同目录下的原始 GLB 模型并显示 3D 角色。
+          -->
+          <svg
+            id="petArtwork"
+            viewBox="0 0 420 600"
+            role="img"
+            aria-labelledby="petTitle petDescription"
+          >
+            <title id="petTitle">枝枝，一只穿薄荷绿衣服的软萌兔耳女孩</title>
+            <desc id="petDescription">
+              可以点击头部、手、身体和脚，枝枝会做出不同反应。
+            </desc>
+            <defs>
+              <linearGradient id="hairFill" x1="0" y1="0" x2="0" y2="1">
+                <stop offset="0" stop-color="#806a5b" />
+                <stop offset="0.7" stop-color="#b3917d" />
+                <stop offset="1" stop-color="#d0aa91" />
+              </linearGradient>
+              <linearGradient id="hoodieFill" x1="0" y1="0" x2="1" y2="1">
+                <stop offset="0" stop-color="#b7d39d" />
+                <stop offset="1" stop-color="#80aa6d" />
+              </linearGradient>
+              <linearGradient id="skirtFill" x1="0" y1="0" x2="0" y2="1">
+                <stop offset="0" stop-color="#ecdfc9" />
+                <stop offset="1" stop-color="#d8c2a4" />
+              </linearGradient>
+              <radialGradient id="cheekGlow">
+                <stop offset="0" stop-color="#efa5a2" stop-opacity="0.7" />
+                <stop offset="1" stop-color="#efa5a2" stop-opacity="0" />
+              </radialGradient>
+              <filter id="softBlur" x="-50%" y="-50%" width="200%" height="200%">
+                <feGaussianBlur stdDeviation="7" />
+              </filter>
+            </defs>
+
+            <ellipse
+              cx="210"
+              cy="566"
+              rx="112"
+              ry="20"
+              fill="#756955"
+              opacity="0.13"
+              filter="url(#softBlur)"
+            />
+
+            <g class="pet-float">
+              <!-- 兔耳 -->
+              <g class="ear-left zone" data-zone="head" tabindex="0" role="button" aria-label="摸摸头">
+                <path
+                  d="M157 149 C126 91 132 31 155 19 C182 7 191 68 190 142 Z"
+                  fill="url(#hairFill)"
+                  stroke="#755f52"
+                  stroke-width="3"
+                />
+                <path
+                  d="M153 124 C139 82 143 42 157 34 C170 29 174 72 174 126 Z"
+                  fill="#efc8bd"
+                  opacity="0.86"
+                />
+              </g>
+              <g class="ear-right zone" data-zone="head" tabindex="0" role="button" aria-label="摸摸头">
+                <path
+                  d="M259 145 C280 76 304 20 330 30 C351 40 334 102 288 160 Z"
+                  fill="url(#hairFill)"
+                  stroke="#755f52"
+                  stroke-width="3"
+                />
+                <path
+                  d="M273 127 C290 73 311 38 324 45 C333 51 313 94 291 137 Z"
+                  fill="#efc8bd"
+                  opacity="0.86"
+                />
+              </g>
+
+              <!-- 后发 -->
+              <g class="hair-tail">
+                <path
+                  d="M121 175 C91 198 85 276 108 331 C119 357 134 371 151 382 L141 285 Z"
+                  fill="#876f60"
+                  stroke="#6f594d"
+                  stroke-width="3"
+                />
+                <path
+                  d="M295 178 C328 201 332 270 311 329 C300 358 281 378 264 388 L277 280 Z"
+                  fill="#876f60"
+                  stroke="#6f594d"
+                  stroke-width="3"
+                />
+              </g>
+
+              <!-- 腿与鞋 -->
+              <g class="zone" data-zone="foot" tabindex="0" role="button" aria-label="碰碰脚">
+                <path d="M166 450 L164 527" stroke="#f5d7c8" stroke-width="29" stroke-linecap="round" />
+                <path d="M252 450 L255 527" stroke="#f5d7c8" stroke-width="29" stroke-linecap="round" />
+                <path d="M165 516 C142 520 132 530 134 544 C136 554 153 558 176 553 L189 540 L189 519 Z" fill="#6f8f62" />
+                <path d="M255 516 C279 520 289 530 287 544 C285 554 268 558 245 553 L231 540 L231 519 Z" fill="#6f8f62" />
+                <path d="M151 540 C163 534 178 534 186 541" fill="none" stroke="#f8eee4" stroke-width="4" stroke-linecap="round" />
+                <path d="M241 541 C250 534 265 534 274 540" fill="none" stroke="#f8eee4" stroke-width="4" stroke-linecap="round" />
+              </g>
+
+              <!-- 裙子 -->
+              <path
+                d="M146 371 C173 383 247 383 276 370 L304 464 C263 485 157 486 117 464 Z"
+                fill="url(#skirtFill)"
+                stroke="#bbaa92"
+                stroke-width="3"
+              />
+              <path d="M126 440 C167 454 258 455 295 439" fill="none" stroke="#f8efe2" stroke-width="7" opacity="0.72" />
+              <path d="M166 379 L159 466 M210 385 L210 471 M254 379 L261 466" fill="none" stroke="#c8b397" stroke-width="2" opacity="0.55" />
+
+              <!-- 身体与手 -->
+              <g class="zone" data-zone="body" tabindex="0" role="button" aria-label="戳戳身体">
+                <path
+                  d="M155 291 C173 274 247 274 268 293 C287 310 287 346 276 386 C246 402 173 402 143 386 C131 345 135 310 155 291 Z"
+                  fill="url(#hoodieFill)"
+                  stroke="#64865a"
+                  stroke-width="3"
+                />
+                <path
+                  d="M156 294 C174 310 191 319 210 319 C231 319 249 308 266 294"
+                  fill="none"
+                  stroke="#eef4e7"
+                  stroke-width="9"
+                  stroke-linecap="round"
+                  opacity="0.75"
+                />
+                <path d="M181 313 L189 332 L174 340" fill="none" stroke="#f1d985" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" />
+                <path d="M237 313 L229 332 L244 340" fill="none" stroke="#f1d985" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" />
+                <path d="M210 326 L210 370" stroke="#719b62" stroke-width="2.5" opacity="0.65" />
+                <circle cx="210" cy="347" r="7" fill="#f1d985" />
+              </g>
+
+              <g class="zone" data-zone="hand" tabindex="0" role="button" aria-label="碰碰左手">
+                <path
+                  d="M149 307 C132 319 122 344 118 371 C116 385 124 391 133 384 C143 375 149 359 157 343"
+                  fill="url(#hoodieFill)"
+                  stroke="#64865a"
+                  stroke-width="3"
+                  stroke-linecap="round"
+                />
+                <circle cx="126" cy="380" r="17" fill="#f5d3c2" stroke="#cda697" stroke-width="2" />
+              </g>
+
+              <g class="arm-right zone" data-zone="hand" tabindex="0" role="button" aria-label="碰碰右手">
+                <path
+                  d="M270 307 C287 318 297 341 302 366 C305 381 296 389 287 382 C278 374 272 356 263 342"
+                  fill="url(#hoodieFill)"
+                  stroke="#64865a"
+                  stroke-width="3"
+                  stroke-linecap="round"
+                />
+                <circle cx="294" cy="378" r="17" fill="#f5d3c2" stroke="#cda697" stroke-width="2" />
+              </g>
+
+              <!-- 头部 -->
+              <g class="zone" data-zone="head" tabindex="0" role="button" aria-label="摸摸头">
+                <path
+                  d="M139 181 C147 124 179 98 211 98 C249 98 277 127 283 183 C290 243 258 283 211 287 C161 291 132 246 139 181 Z"
+                  fill="#f7d8c8"
+                  stroke="#cba393"
+                  stroke-width="3"
+                />
+
+                <!-- 刘海与头发 -->
+                <path
+                  d="M138 187 C132 140 153 99 190 91 C208 72 238 80 254 98 C283 113 292 151 282 199 C271 177 264 158 254 143 C237 161 211 168 183 159 C172 181 159 191 146 200 Z"
+                  fill="url(#hairFill)"
+                  stroke="#715c50"
+                  stroke-width="3"
+                  stroke-linejoin="round"
+                />
+                <path
+                  d="M162 111 C183 88 218 80 245 101 C254 109 260 121 264 133 C238 119 206 119 173 136 C170 126 166 118 162 111 Z"
+                  fill="#b38e79"
+                  opacity="0.72"
+                />
+                <path
+                  d="M177 95 C192 76 226 68 247 88 C230 83 206 85 190 105 Z"
+                  fill="#e7c7b4"
+                  opacity="0.7"
+                />
+
+                <!-- 兔耳根 -->
+                <ellipse cx="173" cy="117" rx="19" ry="28" fill="#806a5b" transform="rotate(-24 173 117)" />
+                <ellipse cx="251" cy="117" rx="19" ry="28" fill="#806a5b" transform="rotate(24 251 117)" />
+
+                <!-- 眼睛 -->
+                <g class="eye">
+                  <ellipse cx="181" cy="209" rx="14" ry="19" fill="#4d413a" />
+                  <ellipse cx="244" cy="209" rx="14" ry="19" fill="#4d413a" />
+                  <circle cx="185" cy="202" r="5" fill="#fff" />
+                  <circle cx="248" cy="202" r="5" fill="#fff" />
+                  <circle cx="177" cy="216" r="2.8" fill="#a17c6d" />
+                  <circle cx="240" cy="216" r="2.8" fill="#a17c6d" />
+                </g>
+
+                <!-- 腮红与嘴 -->
+                <ellipse cx="157" cy="237" rx="22" ry="12" fill="url(#cheekGlow)" />
+                <ellipse cx="269" cy="237" rx="22" ry="12" fill="url(#cheekGlow)" />
+                <path d="M204 244 C209 250 216 250 221 244" fill="none" stroke="#a86969" stroke-width="2.5" stroke-linecap="round" />
+                <path d="M211 251 C213 255 218 255 220 251" fill="none" stroke="#d58e8a" stroke-width="2" stroke-linecap="round" />
+
+                <!-- 发夹与蝴蝶结 -->
+                <path d="M146 190 C157 174 169 163 184 156" fill="none" stroke="#f6dca1" stroke-width="4" stroke-linecap="round" />
+                <circle cx="142" cy="194" r="6" fill="#f1d38e" />
+                <path d="M267 143 C278 137 290 138 293 148 C282 154 273 154 267 143 Z" fill="#86b574" stroke="#648f56" stroke-width="2" />
+                <path d="M267 143 C272 160 269 170 258 177 C253 163 256 151 267 143 Z" fill="#9dc88c" stroke="#648f56" stroke-width="2" />
+                <circle cx="268" cy="144" r="4" fill="#e9d07f" />
+              </g>
+
+              <!-- 小装饰 -->
+              <g aria-hidden="true">
+                <path d="M95 240 L98 249 L107 252 L98 255 L95 264 L92 255 L83 252 L92 249 Z" fill="#edcf86" opacity="0.8" />
+                <path d="M327 291 L330 298 L337 301 L330 304 L327 311 L324 304 L317 301 L324 298 Z" fill="#a4c991" opacity="0.75" />
+                <circle cx="86" cy="310" r="3.5" fill="#c8ddb9" opacity="0.8" />
+                <circle cx="335" cy="227" r="4" fill="#edd8ad" opacity="0.8" />
+              </g>
+            </g>
+          </svg>
+        </div>
+      </section>
+
+      <nav class="controls" aria-label="桌宠功能">
+        <button class="icon-button" type="button" data-panel="chat" aria-label="和枝枝聊天" title="和枝枝聊天">
+          <svg viewBox="0 0 24 24" aria-hidden="true">
+            <path d="M21 11.5a8.4 8.4 0 0 1-9 8.5 9.7 9.7 0 0 1-3.8-.8L3 21l1.7-4.2A8.5 8.5 0 1 1 21 11.5Z" />
+            <path d="M8 10h8M8 14h5" />
+          </svg>
+        </button>
+        <button class="icon-button" id="translateButton" type="button" data-panel="translate" aria-label="翻译模式" title="翻译模式">
+          <svg viewBox="0 0 24 24" aria-hidden="true">
+            <path d="M4 5h8M8 3v2M5 9c2 2 4 3.5 7 4.5M11 5c-.7 3.5-2.7 6.1-6 8" />
+            <path d="m14 18 3-8 3 8M15 15h4" />
+          </svg>
+        </button>
+        <button class="icon-button" id="taskButton" type="button" data-panel="tasks" aria-label="查看待办" title="查看待办">
+          <svg viewBox="0 0 24 24" aria-hidden="true">
+            <path d="M9 6h11M9 12h11M9 18h11" />
+            <path d="m3 6 1.2 1.2L6.5 4.8M3 12l1.2 1.2 2.3-2.4M3 18l1.2 1.2 2.3-2.4" />
+          </svg>
+          <span class="badge" id="taskBadge">0</span>
+        </button>
+        <button class="icon-button" id="settingsButton" type="button" data-panel="settings" aria-label="设置" title="设置">
+          <svg viewBox="0 0 24 24" aria-hidden="true">
+            <circle cx="12" cy="12" r="3" />
+            <path d="M19.4 15a1.7 1.7 0 0 0 .3 1.9l.1.1-2.8 2.8-.1-.1a1.7 1.7 0 0 0-1.9-.3 1.7 1.7 0 0 0-1 1.6v.2h-4V21a1.7 1.7 0 0 0-1-1.6 1.7 1.7 0 0 0-1.9.3l-.1.1L4.2 17l.1-.1a1.7 1.7 0 0 0 .3-1.9A1.7 1.7 0 0 0 3 14H2.8v-4H3a1.7 1.7 0 0 0 1.6-1 1.7 1.7 0 0 0-.3-1.9L4.2 7 7 4.2l.1.1A1.7 1.7 0 0 0 9 4.6a1.7 1.7 0 0 0 1-1.6v-.2h4V3a1.7 1.7 0 0 0 1 1.6 1.7 1.7 0 0 0 1.9-.3l.1-.1L19.8 7l-.1.1a1.7 1.7 0 0 0-.3 1.9 1.7 1.7 0 0 0 1.6 1h.2v4H21a1.7 1.7 0 0 0-1.6 1Z" />
+          </svg>
+        </button>
+      </nav>
+
+      <footer class="footer">Made with <span>♥</span> by 枝枝</footer>
+    </main>
+
+    <div class="backdrop" id="backdrop" aria-hidden="true"></div>
+
+    <section class="panel" id="chatPanel" aria-hidden="true" aria-labelledby="chatTitle">
+      <header class="panel-header">
+        <div class="panel-title">
+          <strong id="chatTitle">和枝枝聊天</strong>
+          <small id="chatSubtitle">正在连接 AI · 聊天记录只保存在本机</small>
+        </div>
+        <button class="close-button" type="button" data-close aria-label="关闭聊天">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m5 5 14 14M19 5 5 19" /></svg>
+        </button>
+      </header>
+      <div class="panel-body" id="messageBody">
+        <div class="message-list" id="messageList"></div>
+      </div>
+      <div>
+        <div class="quick-row" aria-label="快捷问题">
+          <button class="quick" type="button" data-quick="夸夸我">夸夸我</button>
+          <button class="quick" type="button" data-quick="提醒我休息一下">提醒休息</button>
+          <button class="quick" type="button" data-quick="今天也要加油">求鼓励</button>
+        </div>
+        <form class="composer" id="chatForm">
+          <button
+            class="voice-button"
+            id="voiceButton"
+            type="button"
+            aria-label="语音输入"
+            title="语音输入"
+          >
+            <svg viewBox="0 0 24 24" aria-hidden="true">
+              <rect x="9" y="3" width="6" height="11" rx="3" />
+              <path d="M5.5 11.5a6.5 6.5 0 0 0 13 0M12 18v3M8.5 21h7" />
+            </svg>
+          </button>
+          <label class="sr-only" for="chatInput">输入想对枝枝说的话</label>
+          <input id="chatInput" maxlength="500" autocomplete="off" placeholder="说点什么吧～" />
+          <button class="primary-button" id="chatSendButton" type="submit">发送</button>
+        </form>
+      </div>
+    </section>
+
+    <section class="panel" id="tasksPanel" aria-hidden="true" aria-labelledby="tasksTitle">
+      <header class="panel-header">
+        <div class="panel-title">
+          <strong id="tasksTitle">我的待办</strong>
+          <small id="tasksSubtitle">告诉枝枝，或者直接写在这里</small>
+        </div>
+        <button class="close-button" type="button" data-close aria-label="关闭待办">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m5 5 14 14M19 5 5 19" /></svg>
+        </button>
+      </header>
+      <div class="panel-body">
+        <form class="task-add" id="taskForm">
+          <label class="sr-only" for="taskInput">新待办</label>
+          <input class="task-input" id="taskInput" maxlength="200" autocomplete="off" placeholder="接下来要做什么？" />
+          <button class="primary-button" type="submit">添加</button>
+        </form>
+        <div class="task-list" id="taskList"></div>
+      </div>
+      <div></div>
+    </section>
+
+    <section class="panel" id="translatePanel" aria-hidden="true" aria-labelledby="translateTitle">
+      <header class="panel-header">
+        <div class="panel-title">
+          <strong id="translateTitle">翻译小助手</strong>
+          <small id="translateSubtitle">由 AI 翻译，保持原文语气</small>
+        </div>
+        <button class="close-button" type="button" data-close aria-label="关闭翻译">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m5 5 14 14M19 5 5 19" /></svg>
+        </button>
+      </header>
+      <div class="panel-body">
+        <div class="translation-note">
+          输入任意中文或外语，枝枝会翻译成你选择的语言。AI 暂时不可用时仍可使用常用短语翻译。
+        </div>
+        <label class="sr-only" for="targetLanguage">目标语言</label>
+        <select class="language-select" id="targetLanguage">
+          <option value="英语">英语</option>
+          <option value="中文">中文</option>
+          <option value="日语">日语</option>
+          <option value="韩语">韩语</option>
+          <option value="法语">法语</option>
+          <option value="德语">德语</option>
+          <option value="西班牙语">西班牙语</option>
+          <option value="俄语">俄语</option>
+        </select>
+        <div class="task-list" id="translationExamples">
+          <button class="quick" type="button" data-translate="你好">你好 → Hello</button>
+          <button class="quick" type="button" data-translate="谢谢">谢谢 → Thank you</button>
+          <button class="quick" type="button" data-translate="早上好">早上好 → Good morning</button>
+          <button class="quick" type="button" data-translate="我喜欢你">我喜欢你 → I like you</button>
+        </div>
+      </div>
+      <div>
+        <form class="composer" id="translateForm">
+          <label class="sr-only" for="translateInput">输入要翻译的中文</label>
+          <input id="translateInput" maxlength="200" autocomplete="off" placeholder="输入一句中文" />
+          <button class="primary-button" type="submit">翻译</button>
+        </form>
+      </div>
+    </section>
+
+    <section class="panel" id="settingsPanel" aria-hidden="true" aria-labelledby="settingsTitle">
+      <header class="panel-header">
+        <div class="panel-title">
+          <strong id="settingsTitle">设置</strong>
+          <small>让枝枝更合你的习惯</small>
+        </div>
+        <button class="close-button" type="button" data-close aria-label="关闭设置">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m5 5 14 14M19 5 5 19" /></svg>
+        </button>
+      </header>
+      <div class="panel-body">
+        <div class="settings-block">
+          <div class="settings-copy">
+            <strong>安静模式</strong>
+            <span>关闭枝枝的随机问候</span>
+          </div>
+          <label class="switch">
+            <input id="quietToggle" type="checkbox" aria-label="安静模式" />
+            <span></span>
+          </label>
+        </div>
+        <div class="settings-block">
+          <div class="settings-copy">
+            <strong>减少动效</strong>
+            <span>适合低性能设备或晕动症</span>
+          </div>
+          <label class="switch">
+            <input id="motionToggle" type="checkbox" aria-label="减少动效" />
+            <span></span>
+          </label>
+        </div>
+        <div class="settings-block">
+          <div class="settings-copy">
+            <strong>AI 服务</strong>
+            <span id="aiStatusText">正在检测模型配置…</span>
+          </div>
+        </div>
+        <div class="settings-block">
+          <div class="settings-copy">
+            <strong>天气城市</strong>
+            <span id="weatherCityText">还没有设置，可以说“我在上海”</span>
+          </div>
+        </div>
+        <button class="danger-button" id="resetData" type="button">清空聊天与待办数据</button>
+      </div>
+      <div></div>
+    </section>
+
+    <div class="recovery" id="displayRecovery" role="alert">
+      桌宠显示自检未通过。角色图形已经内嵌在页面中，刷新后仍可继续使用。
+    </div>
+
+    <noscript>
+      <div class="recovery is-visible">角色和基础界面无需脚本也会显示；启用脚本后可使用聊天与待办。</div>
+    </noscript>
+
+    <script>
+      (() => {
+        "use strict";
+
+        const $ = (selector, root = document) => root.querySelector(selector);
+        const $$ = (selector, root = document) => Array.from(root.querySelectorAll(selector));
+        const app = $("#app");
+        const petStage = $("#petStage");
+        const petArtwork = $("#petArtwork");
+        const petBubble = $("#petBubble");
+        const recovery = $("#displayRecovery");
+
+        const STORAGE_PREFIX = "zhizhi.stable.";
+        const memoryStorage = new Map();
+        const storage = {
+          get(key, fallbackValue) {
+            try {
+              const raw = localStorage.getItem(STORAGE_PREFIX + key);
+              return raw === null ? fallbackValue : JSON.parse(raw);
+            } catch {
+              return memoryStorage.has(key) ? memoryStorage.get(key) : fallbackValue;
+            }
+          },
+          set(key, value) {
+            memoryStorage.set(key, value);
+            try {
+              localStorage.setItem(STORAGE_PREFIX + key, JSON.stringify(value));
+            } catch {
+              // 隐私模式或存储空间不足时继续使用内存数据。
+            }
+          },
+          remove(key) {
+            memoryStorage.delete(key);
+            try {
+              localStorage.removeItem(STORAGE_PREFIX + key);
+            } catch {
+              // 没有可用存储时忽略。
+            }
+          },
+        };
+
+        const defaultGreeting = {
+          role: "assistant",
+          content: "你好呀～我是枝枝 🐰💚\n今天也一直在这里陪着你。可以和我聊天、问天气、翻译，或者把待办告诉我。",
+        };
+
+        let messages = storage.get("messages", [defaultGreeting]);
+        let tasks = storage.get("tasks", []);
+        let settings = storage.get("settings", {
+          quiet: false,
+          reduceMotion: window.matchMedia("(prefers-reduced-motion: reduce)").matches,
+          city: "",
+        });
+        let activePanel = null;
+        let bubbleTimer = 0;
+        let idleTimer = 0;
+        let chatBusy = false;
+        let chatAbortController = null;
+        let recognition = null;
+        let listening = false;
+
+        if (!Array.isArray(messages) || messages.length === 0) messages = [defaultGreeting];
+        messages = messages.filter(
+          (message) =>
+            message &&
+            (message.role === "user" || message.role === "assistant") &&
+            typeof message.content === "string" &&
+            message.content.trim(),
+        );
+        if (messages.length === 0) messages = [defaultGreeting];
+        if (!Array.isArray(tasks)) tasks = [];
+
+        function escapeHtml(value) {
+          return String(value)
+            .replaceAll("&", "&amp;")
+            .replaceAll("<", "&lt;")
+            .replaceAll(">", "&gt;")
+            .replaceAll('"', "&quot;")
+            .replaceAll("'", "&#039;");
+        }
+
+        function persistMessages() {
+          storage.set("messages", messages.slice(-80));
+        }
+
+        function persistTasks() {
+          storage.set("tasks", tasks);
+        }
+
+        function renderMessages() {
+          const list = $("#messageList");
+          list.innerHTML = messages
+            .map(
+              (message) =>
+                `<div class="message ${message.role === "user" ? "user" : "assistant"}${
+                  !message.content ? " is-pending" : ""
+                }">${escapeHtml(
+                  message.content,
+                )}</div>`,
+            )
+            .join("");
+          const body = $("#messageBody");
+          requestAnimationFrame(() => {
+            body.scrollTop = body.scrollHeight;
+          });
+        }
+
+        function renderTasks() {
+          const list = $("#taskList");
+          if (tasks.length === 0) {
+            list.innerHTML =
+              '<div class="empty">还没有待办呢～<br>把下一件小事写下来吧。</div>';
+          } else {
+            list.innerHTML = tasks
+              .map(
+                (task) => `
+                  <div class="task ${task.done ? "done" : ""}" data-task-id="${escapeHtml(task.id)}">
+                    <button class="task-check" type="button" data-task-toggle aria-label="${
+                      task.done ? "标记为未完成" : "标记为完成"
+                    }">${task.done ? "✓" : ""}</button>
+                    <div class="task-content">${escapeHtml(task.content)}</div>
+                    <button class="task-delete" type="button" data-task-delete aria-label="删除待办">×</button>
+                  </div>`,
+              )
+              .join("");
+          }
+
+          const remaining = tasks.filter((task) => !task.done).length;
+          const badge = $("#taskBadge");
+          badge.textContent = remaining > 9 ? "9+" : String(remaining);
+          badge.classList.toggle("is-visible", remaining > 0);
+          $("#taskButton").setAttribute(
+            "aria-label",
+            remaining > 0 ? `查看待办，还有 ${remaining} 项` : "查看待办",
+          );
+          $("#tasksSubtitle").textContent =
+            remaining > 0 ? `还有 ${remaining} 件事，一件件慢慢来` : "暂时没有待办～";
+        }
+
+        function applySettings() {
+          document.documentElement.classList.toggle(
+            "reduce-motion",
+            Boolean(settings.reduceMotion),
+          );
+          $("#quietToggle").checked = Boolean(settings.quiet);
+          $("#motionToggle").checked = Boolean(settings.reduceMotion);
+          $("#weatherCityText").textContent = settings.city
+            ? `当前城市：${settings.city}`
+            : "还没有设置，可以说“我在上海”";
+          resetIdleTimer();
+        }
+
+        function saveSettings() {
+          storage.set("settings", settings);
+          applySettings();
+        }
+
+        const reactions = {
+          head: [
+            "呀…摸头～人家会害羞的啦 > <",
+            "嘿嘿，耳朵都竖起来了～🐰",
+            "今天也要元气满满呀！",
+            "呜哇～被摸头好舒服…（小声）",
+          ],
+          hand: [
+            "呀～摸手手～🐰💚",
+            "牵牵～要一直牵着哦",
+            "你好呀～今天过得怎么样？",
+            "枝枝的小手软软的吧～",
+          ],
+          body: [
+            "呀哈哈～好痒好痒！",
+            "别戳啦～会站不稳的！",
+            "枝枝一直在这里陪着你哦 💚",
+            "要不要先休息一下嘛～",
+          ],
+          foot: [
+            "呀！脚脚好敏感…> <",
+            "缩起来！不给碰～",
+            "小小跳一下！哇啊啊～",
+            "好啦好啦，枝枝站好～",
+          ],
+        };
+
+        const reactionAnimation = {
+          head: "head",
+          hand: "hand",
+          body: "body",
+          foot: "foot",
+        };
+
+        function showBubble(text, duration = 3200) {
+          window.clearTimeout(bubbleTimer);
+          petBubble.textContent = text;
+          petBubble.classList.add("is-visible");
+          bubbleTimer = window.setTimeout(() => {
+            petBubble.classList.remove("is-visible");
+          }, duration);
+        }
+
+        function react(zone) {
+          const pool = reactions[zone] || reactions.body;
+          const text = pool[Math.floor(Math.random() * pool.length)];
+          const reaction = reactionAnimation[zone] || "body";
+
+          petStage.dataset.reaction = "idle";
+          void petArtwork.getBoundingClientRect();
+          petStage.dataset.reaction = reaction;
+          window.setTimeout(() => {
+            if (petStage.dataset.reaction === reaction) {
+              petStage.dataset.reaction = "idle";
+            }
+          }, 760);
+          window.dispatchEvent(
+            new CustomEvent("zhizhi:reaction", {
+              detail: { zone, reaction },
+            }),
+          );
+          showBubble(text);
+        }
+
+        window.ZhiZhiReact = react;
+
+        function resetIdleTimer() {
+          window.clearTimeout(idleTimer);
+          if (settings.quiet) return;
+          const delay = 20_000 + Math.random() * 18_000;
+          idleTimer = window.setTimeout(() => {
+            const greetings = [
+              "要不要喝口水休息一下呀～💧",
+              "主人工作加油哦～枝枝在旁边陪着你",
+              "嘿嘿，枝枝一直都在这里～",
+              "活动一下脖子和肩膀吧～",
+              "今天也辛苦啦，抱抱～",
+            ];
+            showBubble(greetings[Math.floor(Math.random() * greetings.length)]);
+            resetIdleTimer();
+          }, delay);
+        }
+
+        function openPanel(name) {
+          closePanel();
+          const panel = $(`#${name}Panel`);
+          if (!panel) return;
+          activePanel = name;
+          panel.classList.add("is-open");
+          panel.setAttribute("aria-hidden", "false");
+          $("#backdrop").classList.add("is-visible");
+          $$(".icon-button[data-panel]").forEach((button) => {
+            button.classList.toggle("is-active", button.dataset.panel === name);
+          });
+
+          const focusTarget =
+            name === "chat"
+              ? $("#chatInput")
+              : name === "tasks"
+                ? $("#taskInput")
+                : name === "translate"
+                  ? $("#translateInput")
+                  : panel.querySelector("[data-close]");
+          window.setTimeout(() => focusTarget?.focus(), 180);
+        }
+
+        function closePanel() {
+          $$(".panel.is-open").forEach((panel) => {
+            panel.classList.remove("is-open");
+            panel.setAttribute("aria-hidden", "true");
+          });
+          $("#backdrop").classList.remove("is-visible");
+          $$(".icon-button[data-panel]").forEach((button) => {
+            button.classList.remove("is-active");
+          });
+          activePanel = null;
+        }
+
+        function replyTo(text) {
+          const value = text.trim();
+          if (!value) return "想说什么都可以呀～";
+          if (/休息|累了|困/.test(value)) return "那就把肩膀放松一下，喝口水吧。枝枝陪你休息三分钟～💚";
+          if (/学习|工作|加班|考试/.test(value)) return "辛苦啦。先选一件最小的事开始，做完再夸自己一次！💪";
+          if (/难过|伤心|不开心|烦/.test(value)) return "先抱抱你。慢一点也没关系，枝枝会安静地陪着你。🫂";
+          if (/待办|提醒|任务/.test(value)) return "可以在下方待办按钮里记下来。小事先写下，脑袋就能轻松一点啦～";
+          if (/谢谢|感谢/.test(value)) return "不用谢呀～能陪着你，枝枝也很开心！💚";
+          if (/你好|嗨|在吗/.test(value)) return "在呢在呢～枝枝一直在这里呀！🐰";
+          if (/可爱|漂亮|棒|厉害/.test(value)) return "嘿嘿，被夸得耳朵都热起来啦～你也很棒！✨";
+          if (/天气/.test(value)) return "告诉我你在哪个城市，我就可以帮你查实时天气啦～";
+          return "枝枝的大脑暂时没有连上，不过我会一直在这里陪着你。稍后再和我说一遍好吗？";
+        }
+
+        function addMessage(role, content = "") {
+          const message = { role, content };
+          messages.push(message);
+          if (messages.length > 80) messages = messages.slice(-80);
+          persistMessages();
+          renderMessages();
+          return message;
+        }
+
+        function updateMessage(message, content) {
+          message.content = content;
+          persistMessages();
+          renderMessages();
+        }
+
+        function translateCommon(text) {
+          const value = text.trim();
+          const dictionary = new Map([
+            ["你好", "Hello"],
+            ["嗨", "Hi"],
+            ["谢谢", "Thank you"],
+            ["不客气", "You're welcome"],
+            ["早上好", "Good morning"],
+            ["晚安", "Good night"],
+            ["再见", "Goodbye"],
+            ["我喜欢你", "I like you"],
+            ["我爱你", "I love you"],
+            ["今天也要加油", "Keep going today"],
+            ["请", "Please"],
+            ["对不起", "Sorry"],
+            ["没关系", "It's okay"],
+            ["欢迎回来", "Welcome back"],
+            ["我是枝枝", "I am Zhizhi"],
+          ]);
+          return dictionary.get(value) || "这个短语还没有收录，换一句常用中文试试吧。";
+        }
+
+        function buildTaskContext() {
+          const pending = tasks.filter((task) => !task.done);
+          return pending.length
+            ? pending.map((task, index) => `${index + 1}. ${task.content}`).join("\n")
+            : "";
+        }
+
+        function setChatBusy(value) {
+          chatBusy = value;
+          $("#chatSendButton").disabled = value;
+          $("#chatInput").disabled = value;
+          const voiceButton = $("#voiceButton");
+          if (voiceButton.dataset.unsupported !== "true") {
+            voiceButton.disabled = value;
+          }
+          $("#chatForm").setAttribute("aria-busy", String(value));
+        }
+
+        async function handleAiStream({ assistantMessage, mode = "chat", text, targetLanguage }) {
+          chatAbortController?.abort();
+          chatAbortController = new AbortController();
+          const response = await fetch("/api/chat", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({
+              mode,
+              text,
+              targetLanguage,
+              taskContext: buildTaskContext(),
+              messages: messages
+                .filter(
+                  (message) =>
+                    message !== assistantMessage &&
+                    typeof message.content === "string" &&
+                    message.content.trim(),
+                )
+                .slice(-16),
+            }),
+            signal: chatAbortController.signal,
+          });
+
+          if (!response.ok) {
+            const payload = await response.json().catch(() => ({}));
+            throw new Error(payload.error || `AI 请求失败（${response.status}）`);
+          }
+          if (!response.body) throw new Error("浏览器没有收到 AI 流式回复");
+
+          const reader = response.body.getReader();
+          const decoder = new TextDecoder();
+          let buffer = "";
+          let content = "";
+          let streamError = "";
+
+          function processEvent(block) {
+            let eventName = "message";
+            const dataLines = [];
+            for (const line of block.split(/\r?\n/)) {
+              if (line.startsWith("event:")) eventName = line.slice(6).trim();
+              if (line.startsWith("data:")) dataLines.push(line.slice(5).trimStart());
+            }
+            if (dataLines.length === 0) return;
+            let payload;
+            try {
+              payload = JSON.parse(dataLines.join("\n"));
+            } catch {
+              return;
+            }
+
+            if (eventName === "provider") {
+              $("#chatSubtitle").textContent = payload.fallback
+                ? `已切换到备用 AI · ${payload.label}`
+                : `AI · ${payload.label} · 记录保存在本机`;
+            } else if (eventName === "delta" && payload.content) {
+              content += payload.content;
+              updateMessage(assistantMessage, content);
+            } else if (eventName === "provider_error") {
+              $("#chatSubtitle").textContent = payload.fallback
+                ? `${payload.message}，正在切换备用模型…`
+                : payload.message;
+            } else if (eventName === "error") {
+              streamError = payload.detail
+                ? `${payload.message}（${payload.detail}）`
+                : payload.message;
+            }
+          }
+
+          while (true) {
+            const { value, done } = await reader.read();
+            if (done) break;
+            buffer += decoder.decode(value, { stream: true });
+            const blocks = buffer.split(/\r?\n\r?\n/);
+            buffer = blocks.pop() || "";
+            blocks.forEach(processEvent);
+          }
+          buffer += decoder.decode();
+          if (buffer.trim()) processEvent(buffer);
+
+          if (streamError) throw new Error(streamError);
+          if (!content.trim()) throw new Error("AI 没有返回有效内容");
+          return content;
+        }
+
+        function rememberCity(text) {
+          const match = text.match(
+            /(?:我在|我住|我家在|我来自|我是)\s*([\u4e00-\u9fa5A-Za-z]{2,10}?)(?:市|区|县|省|城|呀|呢|哦|啦|。|，|,|$)/,
+          );
+          const ignored = ["这里", "哪里", "哪儿", "什么", "哪个", "家里"];
+          if (!match || ignored.includes(match[1])) return null;
+          settings.city = match[1].replace(/市$/, "");
+          saveSettings();
+          return settings.city;
+        }
+
+        function weatherName(code) {
+          const descriptions = {
+            0: "晴 ☀️",
+            1: "晴间多云 🌤️",
+            2: "多云 ⛅",
+            3: "阴 ☁️",
+            45: "有雾 🌫️",
+            48: "霜雾 🌫️",
+            51: "毛毛雨 🌦️",
+            53: "小雨 🌦️",
+            55: "中雨 🌧️",
+            61: "小雨 🌧️",
+            63: "中雨 🌧️",
+            65: "大雨 🌧️",
+            71: "小雪 🌨️",
+            73: "中雪 ❄️",
+            75: "大雪 ❄️",
+            80: "阵雨 🌦️",
+            81: "中阵雨 🌧️",
+            82: "强阵雨 ⛈️",
+            95: "雷阵雨 ⛈️",
+          };
+          return descriptions[code] || "天气变化中 🌡️";
+        }
+
+        async function handleWeatherRequest(text) {
+          const detectedCity = rememberCity(text);
+          const city = detectedCity || settings.city;
+          const assistant = addMessage("assistant", "");
+          if (!city) {
+            updateMessage(assistant, "你在哪个城市呀？告诉我“我在上海”或“我在北京”，下次我就能直接查天气啦～");
+            return;
+          }
+
+          try {
+            const geoResponse = await fetch(
+              `https://geocoding-api.open-meteo.com/v1/search?name=${encodeURIComponent(
+                city,
+              )}&count=1&language=zh&format=json`,
+            );
+            if (!geoResponse.ok) throw new Error("城市查询失败");
+            const geo = await geoResponse.json();
+            const location = geo?.results?.[0];
+            if (!location) throw new Error("没有找到这个城市");
+
+            const weatherResponse = await fetch(
+              `https://api.open-meteo.com/v1/forecast?latitude=${location.latitude}&longitude=${location.longitude}` +
+                "&current=temperature_2m,relative_humidity_2m,apparent_temperature,weather_code,wind_speed_10m&timezone=auto",
+            );
+            if (!weatherResponse.ok) throw new Error("天气查询失败");
+            const weather = await weatherResponse.json();
+            const current = weather?.current;
+            if (!current) throw new Error("没有收到天气数据");
+            const cityName = String(location.name || city).replace(/市$/, "");
+            updateMessage(
+              assistant,
+              `${cityName}现在${weatherName(Number(current.weather_code))}哦～\n` +
+                `🌡️ 温度 ${Number(current.temperature_2m).toFixed(1)}°C，体感 ${Number(
+                  current.apparent_temperature,
+                ).toFixed(1)}°C\n` +
+                `💧 湿度 ${Math.round(Number(current.relative_humidity_2m))}% · ` +
+                `💨 风速 ${Number(current.wind_speed_10m).toFixed(1)} km/h`,
+            );
+          } catch {
+            updateMessage(
+              assistant,
+              "天气服务暂时没有回应，等一会儿再问我一次好不好？",
+            );
+          }
+        }
+
+        function handleTaskMessage(text) {
+          const match = text.match(
+            /^(?:提醒我|帮我记一下|帮我记|记一下|加个待办)[：:，,\s]*(.+)$/,
+          );
+          if (!match || !match[1]?.trim()) return false;
+          tasks.unshift({
+            id: `${Date.now()}-${Math.random().toString(36).slice(2, 7)}`,
+            content: match[1].trim(),
+            done: false,
+          });
+          persistTasks();
+          renderTasks();
+          addMessage("assistant", `已经帮你记下来啦：${match[1].trim()} 📌`);
+          return true;
+        }
+
+        async function handleChatSubmit(event) {
+          event.preventDefault();
+          const input = $("#chatInput");
+          const text = input.value.trim();
+          if (!text || chatBusy) return;
+          addMessage("user", text);
+          input.value = "";
+          rememberCity(text);
+
+          if (/天气|气温|下雨|下雪/.test(text)) {
+            setChatBusy(true);
+            try {
+              await handleWeatherRequest(text);
+              showBubble("查好啦～");
+            } finally {
+              setChatBusy(false);
+            }
+            return;
+          }
+          if (handleTaskMessage(text)) {
+            showBubble("已经记下来啦 📌");
+            return;
+          }
+
+          const assistant = addMessage("assistant", "");
+          setChatBusy(true);
+          showBubble("枝枝正在想～");
+          try {
+            await handleAiStream({ assistantMessage: assistant, text });
+          } catch (error) {
+            updateMessage(
+              assistant,
+              `${replyTo(text)}\n\n原因：${String(error.message || error).slice(0, 120)}`,
+            );
+            $("#chatSubtitle").textContent = "AI 暂时不可用 · 本地陪伴正常";
+          } finally {
+            setChatBusy(false);
+            $("#chatInput").focus();
+          }
+        }
+
+        function handleTaskSubmit(event) {
+          event.preventDefault();
+          const input = $("#taskInput");
+          const content = input.value.trim();
+          if (!content) return;
+          tasks.unshift({
+            id: `${Date.now()}-${Math.random().toString(36).slice(2, 7)}`,
+            content,
+            done: false,
+          });
+          persistTasks();
+          renderTasks();
+          input.value = "";
+          input.focus();
+          showBubble("已经记下来啦 📌");
+        }
+
+        async function handleTranslateSubmit(event) {
+          event.preventDefault();
+          const input = $("#translateInput");
+          const text = input.value.trim();
+          if (!text || chatBusy) return;
+          const targetLanguage = $("#targetLanguage").value;
+          addMessage("user", `翻译成${targetLanguage}：${text}`);
+          openPanel("chat");
+          const assistant = addMessage("assistant", "");
+          setChatBusy(true);
+          input.value = "";
+          try {
+            await handleAiStream({
+              assistantMessage: assistant,
+              mode: "translate",
+              text,
+              targetLanguage,
+            });
+            showBubble("翻译好啦 ✨");
+          } catch (error) {
+            updateMessage(
+              assistant,
+              targetLanguage === "英语"
+                ? translateCommon(text)
+                : `翻译服务暂时不可用：${String(error.message || error).slice(0, 100)}`,
+            );
+          } finally {
+            setChatBusy(false);
+          }
+        }
+
+        async function checkAiHealth() {
+          try {
+            const response = await fetch("/api/health", {
+              headers: { Accept: "application/json" },
+            });
+            if (!response.ok) throw new Error("AI 服务没有连接");
+            const health = await response.json();
+            const providers = Array.isArray(health.providers)
+              ? health.providers.filter((provider) => provider.configured)
+              : [];
+            if (providers.length === 0) {
+              $("#aiStatusText").textContent = "尚未配置密钥";
+              $("#chatSubtitle").textContent =
+                "AI 尚未配置 · 聊天与待办仍保存在本机";
+              return;
+            }
+            const labels = providers.map((provider) => provider.label);
+            $("#aiStatusText").textContent =
+              labels.length > 1
+                ? `${labels[0]}主用 · ${labels[1]}自动备用`
+                : `${labels[0]}已连接`;
+            $("#chatSubtitle").textContent = `${labels[0]} · 记录保存在本机`;
+          } catch {
+            $("#aiStatusText").textContent = "AI 服务暂未连接";
+            $("#chatSubtitle").textContent =
+              "AI 服务暂未连接 · 本地功能仍可使用";
+          }
+        }
+
+        function setupVoiceInput() {
+          const Recognition =
+            window.SpeechRecognition || window.webkitSpeechRecognition;
+          const button = $("#voiceButton");
+          if (!Recognition) {
+            button.disabled = true;
+            button.dataset.unsupported = "true";
+            button.title = "当前浏览器不支持语音输入";
+            button.setAttribute("aria-label", "当前浏览器不支持语音输入");
+            return;
+          }
+
+          recognition = new Recognition();
+          recognition.lang = "zh-CN";
+          recognition.continuous = false;
+          recognition.interimResults = true;
+          recognition.maxAlternatives = 1;
+
+          recognition.onstart = () => {
+            listening = true;
+            button.classList.add("is-listening");
+            button.setAttribute("aria-label", "停止语音输入");
+            showBubble("在听啦，请说话～🎤");
+          };
+          recognition.onresult = (event) => {
+            let finalText = "";
+            let interimText = "";
+            for (let index = event.resultIndex; index < event.results.length; index += 1) {
+              const transcript = event.results[index][0]?.transcript || "";
+              if (event.results[index].isFinal) finalText += transcript;
+              else interimText += transcript;
+            }
+            $("#chatInput").value = (finalText || interimText).trim();
+          };
+          recognition.onerror = (event) => {
+            const denied = ["not-allowed", "service-not-allowed", "audio-capture"];
+            if (denied.includes(event.error)) {
+              showBubble(
+                event.error === "audio-capture"
+                  ? "没有检测到麦克风设备"
+                  : "麦克风权限被拒绝了",
+              );
+            }
+          };
+          recognition.onend = () => {
+            listening = false;
+            button.classList.remove("is-listening");
+            button.setAttribute("aria-label", "语音输入");
+            $("#chatInput").focus();
+          };
+
+          button.addEventListener("click", () => {
+            if (chatBusy) return;
+            if (listening) {
+              recognition.stop();
+              return;
+            }
+            $("#chatInput").value = "";
+            try {
+              recognition.start();
+            } catch {
+              showBubble("语音输入没有启动，请稍后再试");
+            }
+          });
+        }
+
+        function bindEvents() {
+          $$(".zone").forEach((zone) => {
+            zone.addEventListener("click", () => react(zone.dataset.zone));
+            zone.addEventListener("keydown", (event) => {
+              if (event.key === "Enter" || event.key === " ") {
+                event.preventDefault();
+                react(zone.dataset.zone);
+              }
+            });
+          });
+
+          $$(".icon-button[data-panel]").forEach((button) => {
+            button.addEventListener("click", () => {
+              const target = button.dataset.panel;
+              if (activePanel === target) closePanel();
+              else openPanel(target);
+            });
+          });
+
+          $$("[data-close]").forEach((button) => {
+            button.addEventListener("click", closePanel);
+          });
+          $("#backdrop").addEventListener("click", closePanel);
+
+          document.addEventListener("keydown", (event) => {
+            if (event.key === "Escape" && activePanel) closePanel();
+          });
+
+          $("#chatForm").addEventListener("submit", handleChatSubmit);
+          $("#taskForm").addEventListener("submit", handleTaskSubmit);
+          $("#translateForm").addEventListener("submit", handleTranslateSubmit);
+
+          $$("[data-quick]").forEach((button) => {
+            button.addEventListener("click", () => {
+              $("#chatInput").value = button.dataset.quick;
+              $("#chatForm").requestSubmit();
+            });
+          });
+
+          $$("[data-translate]").forEach((button) => {
+            button.addEventListener("click", () => {
+              $("#translateInput").value = button.dataset.translate;
+              $("#translateForm").requestSubmit();
+            });
+          });
+
+          $("#taskList").addEventListener("click", (event) => {
+            const taskElement = event.target.closest("[data-task-id]");
+            if (!taskElement) return;
+            const task = tasks.find((item) => item.id === taskElement.dataset.taskId);
+            if (!task) return;
+            if (event.target.closest("[data-task-toggle]")) {
+              task.done = !task.done;
+              persistTasks();
+              renderTasks();
+              return;
+            }
+            if (event.target.closest("[data-task-delete]")) {
+              tasks = tasks.filter((item) => item.id !== task.id);
+              persistTasks();
+              renderTasks();
+              showBubble("这件事已经删掉啦");
+            }
+          });
+
+          $("#quietToggle").addEventListener("change", (event) => {
+            settings.quiet = event.target.checked;
+            saveSettings();
+          });
+          $("#motionToggle").addEventListener("change", (event) => {
+            settings.reduceMotion = event.target.checked;
+            saveSettings();
+          });
+          $("#resetData").addEventListener("click", () => {
+            if (!window.confirm("要清空聊天和待办数据吗？此操作无法撤销。")) return;
+            messages = [defaultGreeting];
+            tasks = [];
+            storage.remove("messages");
+            storage.remove("tasks");
+            persistMessages();
+            persistTasks();
+            renderMessages();
+            renderTasks();
+            closePanel();
+            showBubble("已经整理干净啦～");
+          });
+
+          window.addEventListener("beforeunload", () => {
+            window.clearTimeout(idleTimer);
+            window.clearTimeout(bubbleTimer);
+            chatAbortController?.abort();
+            if (listening) recognition?.stop();
+          });
+        }
+
+        function runDisplayCheck() {
+          try {
+            const modelReady = petStage.classList.contains("is-3d-ready");
+            const displayElement = modelReady ? $("#petCanvas") : petArtwork;
+            const rect = displayElement.getBoundingClientRect();
+            const style = getComputedStyle(displayElement);
+            const rendered =
+              rect.width >= 160 &&
+              rect.height >= 220 &&
+              style.display !== "none" &&
+              style.visibility !== "hidden" &&
+              (modelReady ||
+                petArtwork.querySelectorAll("path, ellipse, circle").length > 20);
+
+            app.dataset.renderState = rendered ? "ok" : "failed";
+            document.body.dataset.appReady = String(rendered);
+            window.__PET_DISPLAY_CHECK__ = {
+              rendered,
+              mode: modelReady ? "3d" : "fallback",
+              width: Math.round(rect.width),
+              height: Math.round(rect.height),
+              checkedAt: new Date().toISOString(),
+            };
+            recovery.classList.toggle("is-visible", !rendered);
+            return rendered;
+          } catch (error) {
+            app.dataset.renderState = "failed";
+            document.body.dataset.appReady = "false";
+            recovery.classList.add("is-visible");
+            window.__PET_DISPLAY_CHECK__ = {
+              rendered: false,
+              error: String(error),
+              checkedAt: new Date().toISOString(),
+            };
+            return false;
+          }
+        }
+
+        try {
+          if (
+            "serviceWorker" in navigator &&
+            (location.protocol === "https:" ||
+              location.hostname === "localhost" ||
+              location.hostname === "127.0.0.1")
+          ) {
+            navigator.serviceWorker.register("/sw.js").catch(() => {});
+          }
+          bindEvents();
+          setupVoiceInput();
+          renderMessages();
+          renderTasks();
+          applySettings();
+          resetIdleTimer();
+          checkAiHealth();
+          requestAnimationFrame(() => {
+            runDisplayCheck();
+            setTimeout(runDisplayCheck, 500);
+          });
+          showBubble("枝枝上线啦～戳戳我试试 💚");
+        } catch (error) {
+          app.dataset.renderState = "failed";
+          recovery.classList.add("is-visible");
+          window.__PET_DISPLAY_CHECK__ = {
+            rendered: false,
+            error: String(error),
+            checkedAt: new Date().toISOString(),
+          };
+          console.error("枝枝初始化失败：", error);
+        }
+      })();
+    </script>
+    <script type="importmap">
+      {
+        "imports": {
+          "three": "./vendor/three.module.js"
+        }
+      }
+    </script>
+    <script type="module">
+      import * as THREE from "three";
+      import { GLTFLoader } from "./vendor/GLTFLoader.js";
+
+      const stage = document.querySelector("#petStage");
+      const host = document.querySelector("#pet3dHost");
+      const canvas = document.querySelector("#petCanvas");
+      const loaderLabel = document.querySelector("#modelLoader");
+      const app = document.querySelector("#app");
+      let renderer;
+      let scene;
+      let camera;
+      let pivot;
+      let character;
+      let modelBounds;
+      let animationFrame = 0;
+      let reaction = null;
+      let pointerTargetX = 0;
+      let pointerTargetY = 0;
+      let ready = false;
+      let modelLoadTimer = 0;
+
+      function markModelFailed(error) {
+        window.clearTimeout(modelLoadTimer);
+        stage.classList.remove("is-3d-ready");
+        stage.classList.add("model-failed");
+        stage.dataset.modelState = "fallback";
+        window.__PET_3D_CHECK__ = {
+          loaded: false,
+          mode: "fallback",
+          model: "./assets/pet-model.glb",
+          error: String(error),
+          checkedAt: new Date().toISOString(),
+        };
+        app.dataset.renderState = "ok";
+        document.body.dataset.appReady = "true";
+        window.__PET_DISPLAY_CHECK__ = {
+          rendered: true,
+          mode: "fallback",
+          error: String(error),
+          checkedAt: new Date().toISOString(),
+        };
+        console.error("3D 模型加载失败，已使用本地静态兜底：", error);
+      }
+
+      function createGroundShadow() {
+        const shadowCanvas = document.createElement("canvas");
+        shadowCanvas.width = 128;
+        shadowCanvas.height = 128;
+        const context = shadowCanvas.getContext("2d");
+        const gradient = context.createRadialGradient(64, 64, 5, 64, 64, 62);
+        gradient.addColorStop(0, "rgba(77, 66, 50, 0.24)");
+        gradient.addColorStop(0.55, "rgba(77, 66, 50, 0.10)");
+        gradient.addColorStop(1, "rgba(77, 66, 50, 0)");
+        context.fillStyle = gradient;
+        context.fillRect(0, 0, 128, 128);
+        const texture = new THREE.CanvasTexture(shadowCanvas);
+        texture.colorSpace = THREE.SRGBColorSpace;
+        const material = new THREE.MeshBasicMaterial({
+          map: texture,
+          transparent: true,
+          depthWrite: false,
+          opacity: 0.75,
+        });
+        const shadow = new THREE.Mesh(
+          new THREE.PlaneGeometry(1.5, 0.55),
+          material,
+        );
+        shadow.rotation.x = -Math.PI / 2;
+        shadow.position.y = 0.008;
+        shadow.renderOrder = -1;
+        return shadow;
+      }
+
+      function resizeRenderer() {
+        if (!renderer || !camera) return;
+        const width = Math.max(1, host.clientWidth);
+        const height = Math.max(1, host.clientHeight);
+        renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 1.5));
+        renderer.setSize(width, height, false);
+        camera.aspect = width / height;
+        camera.updateProjectionMatrix();
+      }
+
+      function zoneFromPointer(event) {
+        if (!ready || !character || !modelBounds) return null;
+        const rect = canvas.getBoundingClientRect();
+        const pointer = new THREE.Vector2(
+          ((event.clientX - rect.left) / rect.width) * 2 - 1,
+          -((event.clientY - rect.top) / rect.height) * 2 + 1,
+        );
+        const raycaster = new THREE.Raycaster();
+        raycaster.setFromCamera(pointer, camera);
+        const hits = raycaster.intersectObject(character, true);
+        if (hits.length === 0) return null;
+
+        const point = hits[0].point;
+        const size = new THREE.Vector3();
+        const center = new THREE.Vector3();
+        modelBounds.getSize(size);
+        modelBounds.getCenter(center);
+        const yRatio = (point.y - modelBounds.min.y) / size.y;
+        const xRatio = (point.x - center.x) / Math.max(size.x / 2, 0.001);
+
+        if (yRatio > 0.64) return "head";
+        if (yRatio < 0.2) return "foot";
+        if (yRatio > 0.34 && yRatio < 0.61 && Math.abs(xRatio) > 0.46) {
+          return "hand";
+        }
+        return "body";
+      }
+
+      canvas.addEventListener("click", (event) => {
+        const zone = zoneFromPointer(event);
+        if (zone && typeof window.ZhiZhiReact === "function") {
+          window.ZhiZhiReact(zone);
+        }
+      });
+
+      canvas.addEventListener("pointermove", (event) => {
+        const rect = canvas.getBoundingClientRect();
+        pointerTargetX = ((event.clientX - rect.left) / rect.width) * 2 - 1;
+        pointerTargetY = ((event.clientY - rect.top) / rect.height) * 2 - 1;
+        const zone = zoneFromPointer(event);
+        canvas.style.cursor = zone ? "pointer" : "default";
+      });
+
+      canvas.addEventListener("pointerleave", () => {
+        pointerTargetX = 0;
+        pointerTargetY = 0;
+        canvas.style.cursor = "default";
+      });
+
+      canvas.addEventListener("webglcontextlost", (event) => {
+        event.preventDefault();
+        ready = false;
+        markModelFailed("WebGL 上下文丢失");
+      });
+
+      window.addEventListener("zhizhi:reaction", (event) => {
+        reaction = {
+          zone: event.detail?.zone || "body",
+          startedAt: performance.now(),
+        };
+      });
+
+      function animate(time) {
+        animationFrame = requestAnimationFrame(animate);
+        if (!renderer || !scene || !camera || !pivot) return;
+
+        const seconds = time * 0.001;
+        const reduceMotion = document.documentElement.classList.contains("reduce-motion");
+        const idleAmount = reduceMotion ? 0.15 : 1;
+        const breathe = 1 + Math.sin(seconds * 1.55) * 0.004 * idleAmount;
+        const bob = Math.sin(seconds * 1.48) * 0.012 * idleAmount;
+        const targetRotY = pointerTargetX * 0.09 + Math.sin(seconds * 0.72) * 0.012 * idleAmount;
+        const targetRotX = pointerTargetY * 0.025;
+        pivot.rotation.y += (targetRotY - pivot.rotation.y) * 0.06;
+        pivot.rotation.x += (targetRotX - pivot.rotation.x) * 0.06;
+        pivot.rotation.z = 0;
+        pivot.position.x = 0;
+        pivot.position.y = bob;
+        pivot.scale.setScalar(breathe);
+
+        if (reaction) {
+          const elapsed = (time - reaction.startedAt) / 1000;
+          const duration = reaction.zone === "foot" ? 0.62 : 0.78;
+          const progress = Math.min(elapsed / duration, 1);
+          const wave = Math.sin(progress * Math.PI);
+
+          if (reaction.zone === "head") {
+            pivot.position.y += wave * 0.08 * idleAmount;
+            pivot.rotation.z = wave * 0.075 * idleAmount;
+          } else if (reaction.zone === "hand") {
+            pivot.rotation.y += wave * 0.16 * idleAmount;
+            pivot.position.x = wave * 0.035 * idleAmount;
+          } else if (reaction.zone === "body") {
+            const wiggle = Math.sin(progress * Math.PI * 4) * (1 - progress);
+            pivot.rotation.z = wiggle * 0.055 * idleAmount;
+            pivot.position.x = wiggle * 0.035 * idleAmount;
+          } else {
+            pivot.position.y += wave * 0.13 * idleAmount;
+            const squash = wave * 0.018 * idleAmount;
+            pivot.scale.set(1 + squash, 1 - squash, 1 + squash);
+          }
+
+          if (progress >= 1) reaction = null;
+        }
+
+        renderer.render(scene, camera);
+      }
+
+      try {
+        renderer = new THREE.WebGLRenderer({
+          canvas,
+          antialias: true,
+          alpha: true,
+          powerPreference: "high-performance",
+        });
+        renderer.setClearColor(0x000000, 0);
+        renderer.outputColorSpace = THREE.SRGBColorSpace;
+        renderer.shadowMap.enabled = false;
+
+        scene = new THREE.Scene();
+        camera = new THREE.PerspectiveCamera(38, 1, 0.1, 100);
+        camera.position.set(0, 1.15, 3.55);
+        camera.lookAt(0, 1, 0);
+
+        scene.add(new THREE.AmbientLight(0xffffff, 1.45));
+        const hemisphere = new THREE.HemisphereLight(0xf8fbff, 0xffeedc, 1.05);
+        scene.add(hemisphere);
+        const keyLight = new THREE.DirectionalLight(0xfffdf8, 1.75);
+        keyLight.position.set(2.8, 4.2, 4.2);
+        scene.add(keyLight);
+        const fillLight = new THREE.DirectionalLight(0xe9f2ff, 0.85);
+        fillLight.position.set(-3, 2, 2.4);
+        scene.add(fillLight);
+        const rimLight = new THREE.DirectionalLight(0xfff5e8, 0.55);
+        rimLight.position.set(0, 2.6, -3.5);
+        scene.add(rimLight);
+
+        scene.add(createGroundShadow());
+        pivot = new THREE.Group();
+        scene.add(pivot);
+        resizeRenderer();
+
+        const resizeObserver = new ResizeObserver(resizeRenderer);
+        resizeObserver.observe(host);
+        animationFrame = requestAnimationFrame(animate);
+
+        modelLoadTimer = window.setTimeout(() => {
+          if (!ready) markModelFailed("3D 模型加载超时");
+        }, 25_000);
+
+        const modelUrl = new URL("./assets/pet-model.glb", import.meta.url);
+        const loader = new GLTFLoader();
+        loader.load(
+          modelUrl.href,
+          (gltf) => {
+            window.clearTimeout(modelLoadTimer);
+            character = gltf.scene;
+            character.name = "chibi-bunny-girl-original";
+
+            const initialBox = new THREE.Box3().setFromObject(character);
+            const initialSize = new THREE.Vector3();
+            const initialCenter = new THREE.Vector3();
+            initialBox.getSize(initialSize);
+            initialBox.getCenter(initialCenter);
+            const scale = 2 / Math.max(initialSize.y, 0.001);
+            character.scale.setScalar(scale);
+
+            const scaledBox = new THREE.Box3().setFromObject(character);
+            const scaledCenter = new THREE.Vector3();
+            scaledBox.getCenter(scaledCenter);
+            character.position.set(
+              -scaledCenter.x,
+              -scaledBox.min.y,
+              -scaledCenter.z,
+            );
+
+            character.traverse((object) => {
+              if (!object.isMesh) return;
+              object.frustumCulled = false;
+              const materials = Array.isArray(object.material)
+                ? object.material
+                : [object.material];
+              materials.forEach((material) => {
+                if (!material) return;
+                material.needsUpdate = true;
+                if (material.map) {
+                  material.map.anisotropy = Math.min(
+                    8,
+                    renderer.capabilities.getMaxAnisotropy(),
+                  );
+                }
+              });
+            });
+
+            pivot.add(character);
+            modelBounds = new THREE.Box3().setFromObject(character);
+
+            let triangles = 0;
+            let meshes = 0;
+            character.traverse((object) => {
+              if (!object.isMesh) return;
+              meshes += 1;
+              const geometry = object.geometry;
+              triangles += geometry.index
+                ? geometry.index.count / 3
+                : geometry.attributes.position.count / 3;
+            });
+
+            ready = true;
+            stage.classList.remove("model-failed");
+            stage.classList.add("is-3d-ready");
+            stage.dataset.modelState = "3d";
+            loaderLabel.textContent = "3D 已就绪";
+
+            window.__PET_3D_CHECK__ = {
+              loaded: true,
+              mode: "3d",
+              model: "./assets/pet-model.glb",
+              modelBytes: 16_582_988,
+              sha256:
+                "d6447c3695c0e0867e88cde66de9371e83e3f7716921585d9284550a1fba9bf3",
+              meshes,
+              triangles: Math.round(triangles),
+              checkedAt: new Date().toISOString(),
+            };
+            window.__PET_DISPLAY_CHECK__ = {
+              rendered: true,
+              mode: "3d",
+              width: Math.round(host.getBoundingClientRect().width),
+              height: Math.round(host.getBoundingClientRect().height),
+              checkedAt: new Date().toISOString(),
+            };
+            app.dataset.renderState = "ok";
+            document.body.dataset.appReady = "true";
+            document.body.dataset.model3dReady = "true";
+          },
+          (progress) => {
+            if (progress.total > 0) {
+              const percent = Math.min(
+                99,
+                Math.round((progress.loaded / progress.total) * 100),
+              );
+              loaderLabel.textContent = `正在加载 3D 枝枝… ${percent}%`;
+            }
+          },
+          markModelFailed,
+        );
+      } catch (error) {
+        markModelFailed(error);
+      }
+
+      window.addEventListener("beforeunload", () => {
+        cancelAnimationFrame(animationFrame);
+        window.clearTimeout(modelLoadTimer);
+        renderer?.dispose();
+      });
+    </script>
+  </body>
+</html>

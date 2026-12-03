@@ -1,0 +1,26 @@
+{
+  "name": "枝枝 · AI 桌面萌宠",
+  "short_name": "枝枝",
+  "description": "会聊天、记待办、查天气和翻译的 3D AI 桌宠。",
+  "lang": "zh-CN",
+  "start_url": "/",
+  "scope": "/",
+  "display": "standalone",
+  "orientation": "portrait-primary",
+  "background_color": "#fdf8ef",
+  "theme_color": "#f8f0df",
+  "icons": [
+    {
+      "src": "/assets/icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "/assets/icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any maskable"
+    }
+  ]
+}
