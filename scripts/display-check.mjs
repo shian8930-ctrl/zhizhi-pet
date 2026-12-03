@@ -319,6 +319,7 @@ async function main() {
         const check = window.__PET_DISPLAY_CHECK__;
         const model = window.__PET_3D_CHECK__;
         const extractCity = window.__ZHIZHI_CITY_EXTRACTOR__;
+        const isWeatherQuery = window.__ZHIZHI_WEATHER_INTENT__;
         return {
           ready: document.body.dataset.appReady,
           state: app?.dataset.renderState,
@@ -343,6 +344,13 @@ async function main() {
             weatherSentence: extractCity?.("今天青岛天气怎么样"),
             cityAfterWeather: extractCity?.("天气青岛怎么样"),
             noCity: extractCity?.("今天天气怎么样"),
+          },
+          weatherIntent: {
+            query: isWeatherQuery?.("今天青岛天气怎么样"),
+            sourceQuestion: isWeatherQuery?.(
+              "你在哪里查的，为什么和手机天气预报相差那么大",
+            ),
+            capabilityQuestion: isWeatherQuery?.("你能查天气吗"),
           },
         };
       })()`,
@@ -459,6 +467,17 @@ async function main() {
       "天气关键词后面的城市无法提取。",
     );
     addFailure(failures, desktop.cityExtraction.noCity === null, "普通天气问题被误识别为城市。");
+    addFailure(failures, desktop.weatherIntent.query === true, "正常天气问题没有触发天气查询。");
+    addFailure(
+      failures,
+      desktop.weatherIntent.sourceQuestion === false,
+      "询问天气来源被错误当成天气查询。",
+    );
+    addFailure(
+      failures,
+      desktop.weatherIntent.capabilityQuestion === false,
+      "询问天气能力被错误当成天气查询。",
+    );
     addFailure(failures, desktop.width >= 160, "桌宠宽度不足。");
     addFailure(failures, desktop.height >= 220, "桌宠高度不足。");
     addFailure(

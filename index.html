@@ -1986,6 +1986,20 @@
 
         window.__ZHIZHI_CITY_EXTRACTOR__ = extractCityFromText;
 
+        function isWeatherQuery(text) {
+          const value = String(text).trim();
+          if (
+            /哪里查|数据来源|来源是|为什么.*(?:相差|差这么多|不一样|不准)|手机.*(?:天气|预报)|预报准|怎么查天气|能.*查天气/.test(
+              value,
+            )
+          ) {
+            return false;
+          }
+          return /天气|气温|温度|下雨|下雪/.test(value);
+        }
+
+        window.__ZHIZHI_WEATHER_INTENT__ = isWeatherQuery;
+
         function rememberCity(text) {
           const city = extractCityFromText(text);
           if (!city) return null;
@@ -2019,6 +2033,59 @@
           return descriptions[code] || "天气变化中 🌡️";
         }
 
+        async function geocodeCity(city) {
+          const value = String(city).trim();
+          const queries = /[\u4e00-\u9fa5]/.test(value)
+            ? [...new Set([/市$/.test(value) ? value : `${value}市`, value])]
+            : [value];
+          const locations = [];
+
+          for (const query of queries) {
+            try {
+              const response = await fetch(
+                `https://geocoding-api.open-meteo.com/v1/search?name=${encodeURIComponent(
+                  query,
+                )}&count=10&language=zh&format=json`,
+              );
+              if (!response.ok) continue;
+              const data = await response.json();
+              if (Array.isArray(data?.results)) locations.push(...data.results);
+            } catch {
+              // 继续尝试下一组城市名称。
+            }
+            if (
+              locations.some(
+                (location) =>
+                  location.country_code === "CN" &&
+                  String(location.feature_code || "").startsWith("PPLA"),
+              )
+            ) {
+              break;
+            }
+          }
+
+          return (
+            locations
+              .filter(
+                (location) =>
+                  location.country_code === "CN" || location.country === "中国",
+              )
+              .sort((left, right) => {
+                const score = (location) => {
+                  const featureBonus = String(
+                    location.feature_code || "",
+                  ).startsWith("PPLA")
+                    ? 10_000_000_000
+                    : 0;
+                  return featureBonus + Number(location.population || 0);
+                };
+                return score(right) - score(left);
+              })[0] ||
+            locations[0] ||
+            null
+          );
+        }
+
         async function handleWeatherRequest(text) {
           const detectedCity = rememberCity(text);
           const city = detectedCity || settings.city;
@@ -2029,14 +2096,7 @@
           }
 
           try {
-            const geoResponse = await fetch(
-              `https://geocoding-api.open-meteo.com/v1/search?name=${encodeURIComponent(
-                city,
-              )}&count=1&language=zh&format=json`,
-            );
-            if (!geoResponse.ok) throw new Error("城市查询失败");
-            const geo = await geoResponse.json();
-            const location = geo?.results?.[0];
+            const location = await geocodeCity(city);
             if (!location) throw new Error("没有找到这个城市");
 
             const weatherResponse = await fetch(
@@ -2055,7 +2115,11 @@
                   current.apparent_temperature,
                 ).toFixed(1)}°C\n` +
                 `💧 湿度 ${Math.round(Number(current.relative_humidity_2m))}% · ` +
-                `💨 风速 ${Number(current.wind_speed_10m).toFixed(1)} km/h`,
+                `💨 风速 ${Number(current.wind_speed_10m).toFixed(1)} km/h\n` +
+                `📍 ${Number(location.latitude).toFixed(2)}, ${Number(
+                  location.longitude,
+                ).toFixed(2)} · Open-Meteo 模型预报\n` +
+                `🕒 数据时间 ${String(current.time || "未知").replace("T", " ")}`,
             );
           } catch {
             updateMessage(
@@ -2090,7 +2154,7 @@
           input.value = "";
           const cityFromMessage = rememberCity(text);
 
-          if (/天气|气温|下雨|下雪/.test(text)) {
+          if (isWeatherQuery(text)) {
             setChatBusy(true);
             try {
               await handleWeatherRequest(text);
