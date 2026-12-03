@@ -4,6 +4,7 @@
   "version": "2.0.0",
   "type": "module",
   "scripts": {
+    "build": "node scripts/build-web.mjs",
     "start": "node server.mjs",
     "dev": "node server.mjs",
     "check": "node scripts/display-check.mjs",
